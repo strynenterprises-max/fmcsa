@@ -12,7 +12,6 @@ use App\Models\Subscription;
 use App\Models\SubscriptionInvoice;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -130,12 +129,59 @@ class AdminOperationsController extends Controller
         return view('admin.scraping.logs', compact('logs'));
     }
 
-    public function subscriptions(): View
+    public function subscriptions(Request $request): View
     {
-        $subscriptions = Subscription::with(['company', 'plan'])->latest()->paginate(25);
-        $invoices = SubscriptionInvoice::with('company')->latest()->limit(20)->get();
+        $query = Subscription::with(['company', 'plan']);
 
-        return view('admin.subscriptions.index', compact('subscriptions', 'invoices'));
+        if ($q = trim((string) $request->query('q'))) {
+            $query->whereHas('company', fn ($sub) => $sub->where('name', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%"));
+        }
+
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+
+        if ($cycle = $request->query('cycle')) {
+            $query->where('billing_cycle', $cycle);
+        }
+
+        $subscriptions = $query->latest()->paginate(25)->withQueryString();
+        $invoices = SubscriptionInvoice::with('company')->latest()->limit(15)->get();
+
+        $subStats = [
+            'active' => Subscription::where('status', 'active')->count(),
+            'trialing' => Subscription::where('status', 'trialing')->count(),
+            'expired' => Subscription::whereIn('status', ['expired', 'cancelled'])->count(),
+            'revenue' => SubscriptionInvoice::where('status', 'paid')->sum('amount'),
+        ];
+
+        return view('admin.subscriptions.index', compact('subscriptions', 'invoices', 'subStats'));
+    }
+
+    public function exportSubscriptions(): StreamedResponse
+    {
+        $fileName = 'saferintel-subscriptions-' . now()->format('Ymd-His') . '.csv';
+        $subs = Subscription::with(['company', 'plan'])->latest()->get();
+
+        return response()->streamDownload(function () use ($subs) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['ID', 'Company', 'Plan', 'Cycle', 'Status', 'Starts At', 'Ends / Trial Ends', 'Created At']);
+
+            foreach ($subs as $sub) {
+                fputcsv($handle, [
+                    $sub->id,
+                    $sub->company?->name ?? 'N/A',
+                    $sub->plan?->name ?? 'None',
+                    $sub->billing_cycle,
+                    $sub->status,
+                    $sub->starts_at?->toDateString() ?? '',
+                    ($sub->trial_ends_at ?? $sub->ends_at)?->toDateString() ?? '',
+                    $sub->created_at?->toDateTimeString() ?? '',
+                ]);
+            }
+
+            fclose($handle);
+        }, $fileName, ['Content-Type' => 'text/csv']);
     }
 
     public function settings(): View

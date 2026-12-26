@@ -136,6 +136,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'super_admin'])->gro
     Route::get('/scraping-jobs', [AdminOperationsController::class, 'scrapingJobs'])->name('scraping-jobs');
     Route::get('/scraping-logs', [AdminOperationsController::class, 'scrapingLogs'])->name('scraping-logs');
     Route::get('/subscriptions', [AdminOperationsController::class, 'subscriptions'])->name('subscriptions.index');
+    Route::get('/subscriptions/export', [AdminOperationsController::class, 'exportSubscriptions'])->name('subscriptions.export');
     Route::get('/settings', [AdminOperationsController::class, 'settings'])->name('settings');
     Route::put('/settings', [AdminOperationsController::class, 'updateSettings'])->name('settings.update');
     Route::get('/audit-logs', [AdminOperationsController::class, 'auditLogs'])->name('audit-logs');
