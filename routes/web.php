@@ -111,6 +111,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'super_admin'])->gro
     Route::get('/export', [AdminDashboardController::class, 'export'])->name('export');
 
     Route::get('/companies', [AdminCompanyController::class, 'index'])->name('companies.index');
+    Route::get('/companies/export', [AdminCompanyController::class, 'export'])->name('companies.export');
     Route::get('/companies/{company}', [AdminCompanyController::class, 'show'])->name('companies.show');
     Route::post('/companies/{company}/suspend', [AdminCompanyController::class, 'suspend'])->name('companies.suspend');
     Route::post('/companies/{company}/activate', [AdminCompanyController::class, 'activate'])->name('companies.activate');

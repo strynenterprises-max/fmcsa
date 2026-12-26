@@ -10,12 +10,14 @@ use App\Services\Subscription\SubscriptionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminCompanyController extends Controller
 {
     public function index(Request $request): View
     {
-        $query = Company::with(['owner', 'latestSubscription.plan']);
+        $query = Company::with(['owner', 'latestSubscription.plan'])
+            ->withCount(['memberships', 'scrapingJobs']);
 
         if ($search = trim((string) $request->query('q'))) {
             $query->where(function ($q) use ($search) {
@@ -35,7 +37,43 @@ class AdminCompanyController extends Controller
 
         $companies = $query->latest()->paginate(20)->withQueryString();
 
-        return view('admin.companies.index', compact('companies'));
+        $companyStats = [
+            'total' => Company::count(),
+            'active' => Company::where('status', 'active')->count(),
+            'suspended' => Company::where('status', 'suspended')->count(),
+            'pending' => Company::where('status', 'pending_approval')->count(),
+        ];
+
+        return view('admin.companies.index', compact('companies', 'companyStats'));
+    }
+
+    public function export(): StreamedResponse
+    {
+        $fileName = 'saferintel-companies-' . now()->format('Ymd-His') . '.csv';
+        $companies = Company::with(['owner', 'latestSubscription.plan'])->withCount(['memberships', 'scrapingJobs'])->latest()->get();
+
+        return response()->streamDownload(function () use ($companies) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['ID', 'Company Name', 'Slug', 'Owner Email', 'Plan', 'Sub Status', 'Workspace Status', 'Users', 'Searches', 'Last Activity', 'Created At']);
+
+            foreach ($companies as $comp) {
+                fputcsv($handle, [
+                    $comp->id,
+                    $comp->name,
+                    $comp->slug,
+                    $comp->owner?->email ?? 'N/A',
+                    $comp->latestSubscription?->plan?->name ?? 'None',
+                    $comp->latestSubscription?->status ?? 'none',
+                    $comp->status,
+                    $comp->memberships_count,
+                    $comp->scraping_jobs_count,
+                    $comp->last_activity_at?->toDateTimeString() ?? 'Never',
+                    $comp->created_at?->toDateTimeString() ?? '',
+                ]);
+            }
+
+            fclose($handle);
+        }, $fileName, ['Content-Type' => 'text/csv']);
     }
 
     public function show(Company $company): View
