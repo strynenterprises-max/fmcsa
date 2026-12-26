@@ -15,13 +15,14 @@
     <style>
         :root {
             --ui-bg: #FFFFFF;
-            --ui-sidebar: #FAFAFA;
-            --ui-muted: #F4F4F5;
-            --ui-border: #E4E4E7;
-            --ui-text: #09090B;
-            --ui-text-muted: #71717A;
-            --ui-primary: #09090B;
-            --ui-accent-green: #16A34A;
+            --ui-sidebar: #F3F5F6;
+            --ui-muted: #F3F5F6;
+            --ui-border: #E2E7EB;
+            --ui-text: #172536;
+            --ui-text-muted: #526274;
+            --ui-primary: #172536;
+            --ui-accent: #27815C;
+            --ui-accent-soft: #EAF5F0;
             --ui-accent-red: #DC2626;
         }
 
@@ -31,14 +32,14 @@
             color: var(--ui-text);
             font-size: 0.875rem;
             -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
         }
 
         .shadcn-sidebar {
-            width: 248px;
+            width: 252px;
             min-height: 100vh;
             background-color: var(--ui-sidebar);
             border-right: 1px solid var(--ui-border);
-            transition: width 0.2s ease;
         }
 
         .shadcn-search {
@@ -53,7 +54,7 @@
         }
 
         .shadcn-search:hover {
-            border-color: #A1A1AA;
+            border-color: var(--ui-primary);
         }
 
         .shadcn-kbd {
@@ -67,19 +68,21 @@
         }
 
         .shadcn-nav-label {
-            font-size: 0.72rem;
-            font-weight: 500;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
             color: var(--ui-text-muted);
-            padding: 0.85rem 0.75rem 0.35rem;
+            padding: 0.9rem 0.75rem 0.35rem;
         }
 
         .shadcn-nav-link {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            color: #3F3F46;
+            color: var(--ui-text-muted);
             text-decoration: none;
-            padding: 0.46rem 0.75rem;
+            padding: 0.48rem 0.75rem;
             border-radius: 7px;
             font-size: 0.84rem;
             font-weight: 500;
@@ -88,14 +91,16 @@
         }
 
         .shadcn-nav-link:hover {
-            background-color: var(--ui-muted);
+            background-color: #E7ECEF;
             color: var(--ui-text);
         }
 
         .shadcn-nav-link.active {
-            background-color: #EFEFEF;
-            color: var(--ui-text);
+            background-color: #FFFFFF;
+            color: var(--ui-primary);
             font-weight: 600;
+            border: 1px solid var(--ui-border);
+            box-shadow: 0 1px 2px rgba(23, 37, 54, 0.04);
         }
 
         .shadcn-card {
@@ -106,8 +111,8 @@
         }
 
         .shadcn-card-interactive:hover {
-            border-color: #D4D4D8;
-            box-shadow: 0 8px 20px -12px rgba(9, 9, 11, 0.12);
+            border-color: #CBD5E1;
+            box-shadow: 0 8px 20px -12px rgba(23, 37, 54, 0.14);
         }
 
         .shadcn-btn-dark {
@@ -121,8 +126,24 @@
         }
 
         .shadcn-btn-dark:hover {
-            background-color: #27272A;
-            border-color: #27272A;
+            background-color: #21344B;
+            border-color: #21344B;
+            color: #FFFFFF;
+        }
+
+        .shadcn-btn-accent {
+            background-color: var(--ui-accent);
+            border: 1px solid var(--ui-accent);
+            color: #FFFFFF;
+            border-radius: 8px;
+            font-weight: 500;
+            font-size: 0.82rem;
+            padding: 0.42rem 0.85rem;
+        }
+
+        .shadcn-btn-accent:hover {
+            background-color: #1F694B;
+            border-color: #1F694B;
             color: #FFFFFF;
         }
 
@@ -143,6 +164,8 @@
 
         .tabular-nums { font-variant-numeric: tabular-nums; }
         .text-muted-ui { color: var(--ui-text-muted) !important; }
+        .text-navy { color: var(--ui-primary) !important; }
+        .text-accent { color: var(--ui-accent) !important; }
         [x-cloak] { display: none !important; }
     </style>
 </head>
@@ -176,16 +199,18 @@
     @php
         $adminUser = auth()->user();
         $initials = collect(explode(' ', trim($adminUser->name)))->map(fn ($w) => strtoupper(substr($w, 0, 1)))->take(2)->implode('');
+        $liveNotifications = \App\Models\ScrapingLog::with('company')->latest('created_at')->limit(6)->get();
+        $errorNotificationsCount = $liveNotifications->where('level', 'error')->count();
     @endphp
 
     <div class="d-flex min-vh-100">
-        {{-- Left Sidebar (Exact Design + Enterprise Functionality) --}}
+        {{-- Left Sidebar (Exact Design + Brand Theme) --}}
         <aside class="shadcn-sidebar d-none flex-column flex-shrink-0 p-3" :class="sidebarOpen ? 'd-lg-flex' : 'd-lg-none'">
-            <a href="{{ route('admin.dashboard') }}" class="d-flex align-items-center gap-2 px-1 mb-3 text-decoration-none text-dark">
-                <span class="d-inline-flex align-items-center justify-content-center rounded-2 bg-dark text-white" style="width: 28px; height: 28px;">
-                    <i class="fa-solid fa-layer-group fa-xs"></i>
+            <a href="{{ route('admin.dashboard') }}" class="d-flex align-items-center gap-2 px-1 mb-3 text-decoration-none">
+                <span class="d-inline-flex align-items-center justify-content-center rounded-2 text-white" style="width: 30px; height: 30px; background-color: var(--ui-primary);">
+                    <i class="fa-solid fa-truck-fast fa-xs" style="color: #6EE7B7;"></i>
                 </span>
-                <span class="fw-bold fs-6" style="letter-spacing: -0.02em;">SAFERIntel</span>
+                <span class="fw-bold fs-6 text-navy" style="letter-spacing: -0.02em;">SAFER<span class="text-accent">Intel</span></span>
             </a>
 
             <button type="button" class="shadcn-search d-flex align-items-center justify-content-between mb-2 w-100 text-start" @click="cmdOpen = true; $nextTick(() => $refs.cmdInput?.focus())">
@@ -223,7 +248,7 @@
                 </a>
                 <a class="shadcn-nav-link {{ request()->routeIs('admin.scraping-jobs') ? 'active' : '' }}" href="{{ route('admin.scraping-jobs') }}">
                     <span><i class="bi bi-cpu me-2"></i>Scraping Jobs</span>
-                    <span class="badge rounded-pill" style="background: #DCFCE7; color: #15803D; font-size: 0.65rem;">Live</span>
+                    <span class="badge rounded-pill" style="background: var(--ui-accent-soft); color: var(--ui-accent); font-size: 0.65rem;">Live</span>
                 </a>
                 <a class="shadcn-nav-link {{ request()->routeIs('admin.scraping-logs') ? 'active' : '' }}" href="{{ route('admin.scraping-logs') }}">
                     <span><i class="bi bi-journal-text me-2"></i>Scraping Logs</span>
@@ -244,32 +269,47 @@
             {{-- Professional Super Admin Profile Card --}}
             <div class="shadcn-card p-3 mt-3">
                 <div class="d-flex align-items-center gap-2 mb-2">
-                    <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-dark text-white fw-semibold flex-shrink-0" style="width: 32px; height: 32px; font-size: 0.74rem;">
-                        {{ $initials }}
-                    </span>
+                    <div class="position-relative flex-shrink-0">
+                        <span class="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-semibold" style="width: 34px; height: 34px; font-size: 0.74rem; background-color: var(--ui-primary);">
+                            {{ $initials }}
+                        </span>
+                        <span class="position-absolute bottom-0 end-0 rounded-circle border border-white" style="width: 9px; height: 9px; background-color: var(--ui-accent);"></span>
+                    </div>
                     <div class="min-w-0 flex-grow-1">
-                        <div class="fw-semibold small text-truncate">{{ $adminUser->name }}</div>
+                        <div class="fw-semibold small text-navy text-truncate">{{ $adminUser->name }}</div>
                         <div class="text-muted-ui text-truncate" style="font-size: 0.7rem;">{{ $adminUser->email }}</div>
                     </div>
                 </div>
                 <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom" style="border-color: var(--ui-border) !important;">
-                    <span class="badge rounded-1" style="background: #F4F4F5; color: #18181B; font-size: 0.68rem;">Super Admin</span>
-                    <a href="{{ route('admin.settings') }}" class="text-muted-ui text-decoration-none" style="font-size: 0.72rem;">Settings</a>
+                    <span class="badge rounded-1 fw-semibold" style="background: var(--ui-accent-soft); color: var(--ui-accent); font-size: 0.68rem;">Super Admin</span>
+                    <a href="{{ route('admin.audit-logs') }}" class="text-muted-ui text-decoration-none" style="font-size: 0.72rem;">Audit Logs</a>
                 </div>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button type="submit" class="btn shadcn-btn-dark w-100 btn-sm">Sign Out</button>
+                    <button type="submit" class="btn shadcn-btn-dark w-100 btn-sm">
+                        <i class="bi bi-box-arrow-right me-1"></i>Sign Out
+                    </button>
                 </form>
             </div>
         </aside>
 
         {{-- Mobile Sidebar Drawer --}}
-        <div x-show="mobileNav" x-cloak class="position-fixed top-0 start-0 w-100 h-100 d-lg-none" style="z-index: 1060; background: rgba(9, 9, 11, 0.45);" @click.self="mobileNav = false">
-            <aside class="shadcn-sidebar h-100 p-3 d-flex flex-column" style="width: 264px;">
+        <div x-show="mobileNav" x-cloak :class="mobileNav ? 'd-block' : 'd-none'" class="position-fixed top-0 start-0 w-100 h-100 d-lg-none" style="z-index: 1060; background: rgba(23, 37, 54, 0.48);" @click.self="mobileNav = false">
+            <aside class="shadcn-sidebar h-100 p-3 d-flex flex-column" style="width: 268px;">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <span class="fw-bold fs-6">SAFERIntel</span>
+                    <a href="{{ route('admin.dashboard') }}" class="d-flex align-items-center gap-2 text-decoration-none">
+                        <span class="d-inline-flex align-items-center justify-content-center rounded-2 text-white" style="width: 28px; height: 28px; background-color: var(--ui-primary);">
+                            <i class="fa-solid fa-truck-fast fa-xs" style="color: #6EE7B7;"></i>
+                        </span>
+                        <span class="fw-bold fs-6 text-navy">SAFER<span class="text-accent">Intel</span></span>
+                    </a>
                     <button type="button" class="btn btn-sm shadcn-btn-outline" @click="mobileNav = false"><i class="bi bi-x-lg"></i></button>
                 </div>
+
+                <button type="button" class="shadcn-search d-flex align-items-center justify-content-between mb-2 w-100 text-start" @click="mobileNav = false; cmdOpen = true; $nextTick(() => $refs.cmdInput?.focus())">
+                    <span class="d-flex align-items-center gap-2"><i class="bi bi-search"></i><span>Search modules...</span></span>
+                </button>
+
                 <nav class="flex-grow-1 overflow-auto">
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><span><i class="bi bi-grid me-2"></i>Overview</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.companies.*') ? 'active' : '' }}" href="{{ route('admin.companies.index') }}"><span><i class="bi bi-buildings me-2"></i>Companies</span></a>
@@ -283,6 +323,15 @@
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.settings') ? 'active' : '' }}" href="{{ route('admin.settings') }}"><span><i class="bi bi-sliders me-2"></i>System Settings</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.audit-logs') ? 'active' : '' }}" href="{{ route('admin.audit-logs') }}"><span><i class="bi bi-shield-check me-2"></i>Audit Logs</span></a>
                 </nav>
+
+                <div class="shadcn-card p-3 mt-3">
+                    <div class="fw-semibold small text-navy text-truncate">{{ $adminUser->name }}</div>
+                    <div class="text-muted-ui text-truncate mb-2" style="font-size: 0.72rem;">{{ $adminUser->email }}</div>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="btn shadcn-btn-dark w-100 btn-sm">Sign Out</button>
+                    </form>
+                </div>
             </aside>
         </div>
 
@@ -296,37 +345,66 @@
                     <button type="button" class="btn btn-sm p-0 border-0 text-muted-ui d-none d-lg-inline-flex align-items-center" @click="sidebarOpen = !sidebarOpen" title="Toggle sidebar">
                         <i class="bi bi-layout-sidebar"></i>
                     </button>
-                    <div class="dropdown">
-                        <button class="btn btn-sm border-0 p-0 d-inline-flex align-items-center gap-2 small fw-medium dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                            <span class="d-inline-block rounded-circle" style="width: 10px; height: 10px; background: #16A34A;"></span>
-                            <span>SAFERIntel Control</span>
-                        </button>
-                        <ul class="dropdown-menu shadow-sm border small">
-                            <li><a class="dropdown-item" href="{{ route('admin.dashboard') }}"><i class="bi bi-grid me-2"></i>Platform Overview</a></li>
-                            <li><a class="dropdown-item" href="{{ route('admin.companies.index') }}"><i class="bi bi-buildings me-2"></i>Manage Companies</a></li>
-                            <li><a class="dropdown-item" href="{{ route('admin.settings') }}"><i class="bi bi-sliders me-2"></i>System Settings</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="{{ route('home') }}"><i class="bi bi-box-arrow-up-right me-2"></i>Public Website</a></li>
-                        </ul>
-                    </div>
+                    <span class="small fw-semibold text-navy d-none d-sm-inline">@yield('page_title', 'Super Admin')</span>
                 </div>
 
                 <div class="d-flex align-items-center gap-3">
-                    <a href="{{ route('home') }}" class="text-decoration-none small fw-medium d-none d-sm-inline" style="color: #7C3AED;">Public Site</a>
-                    <a href="{{ route('admin.scraping-logs') }}" class="text-muted-ui text-decoration-none" title="Scraping Logs"><i class="bi bi-bell"></i></a>
-                    <a href="{{ route('admin.settings') }}" class="text-muted-ui text-decoration-none" title="System Settings"><i class="bi bi-gear"></i></a>
+                    {{-- Dynamic Notification Panel --}}
+                    <div class="dropdown">
+                        <button class="btn btn-sm p-1 border-0 position-relative text-muted-ui" type="button" data-bs-toggle="dropdown" aria-label="Notifications">
+                            <i class="bi bi-bell fs-6"></i>
+                            @if ($liveNotifications->isNotEmpty())
+                                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill" style="background-color: {{ $errorNotificationsCount > 0 ? 'var(--ui-accent-red)' : 'var(--ui-accent)' }}; font-size: 0.6rem;">
+                                    {{ $liveNotifications->count() }}
+                                </span>
+                            @endif
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end shadow-sm border p-0 overflow-hidden" style="width: min(340px, 92vw); border-color: var(--ui-border) !important;">
+                            <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center" style="background: var(--ui-muted); border-color: var(--ui-border) !important;">
+                                <span class="fw-semibold small text-navy">Platform Activity</span>
+                                <a href="{{ route('admin.scraping-logs') }}" class="text-accent text-decoration-none" style="font-size: 0.74rem;">View all logs</a>
+                            </div>
+                            <div style="max-height: 300px; overflow-y: auto;">
+                                @forelse ($liveNotifications as $notif)
+                                    <a href="{{ route('admin.scraping-logs') }}" class="dropdown-item px-3 py-2 border-bottom text-wrap" style="border-color: var(--ui-border) !important;">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="fw-semibold text-navy" style="font-size: 0.76rem;">
+                                                <span class="d-inline-block rounded-circle me-1" style="width: 6px; height: 6px; background: {{ $notif->level === 'error' ? '#DC2626' : ($notif->level === 'warning' ? '#F59E0B' : '#27815C') }};"></span>
+                                                {{ $notif->event }}
+                                            </span>
+                                            <span class="text-muted-ui" style="font-size: 0.68rem;">{{ $notif->created_at->diffForHumans() }}</span>
+                                        </div>
+                                        <div class="text-muted-ui text-truncate" style="font-size: 0.74rem;">
+                                            {{ $notif->company?->name ? $notif->company->name . ': ' : '' }}{{ $notif->message }}
+                                        </div>
+                                    </a>
+                                @empty
+                                    <div class="px-3 py-4 text-center text-muted-ui small">No recent platform events.</div>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+
+                    <a href="{{ route('admin.settings') }}" class="text-muted-ui text-decoration-none" title="System Settings"><i class="bi bi-gear fs-6"></i></a>
 
                     {{-- Professional Header Profile Dropdown --}}
                     <div class="dropdown">
                         <button class="btn btn-sm p-0 border-0 d-inline-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-label="Account menu">
-                            <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-dark text-white fw-semibold" style="width: 30px; height: 30px; font-size: 0.72rem;">
+                            <span class="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-semibold" style="width: 30px; height: 30px; font-size: 0.72rem; background-color: var(--ui-primary);">
                                 {{ $initials }}
                             </span>
+                            <span class="d-none d-md-inline small fw-medium text-navy">{{ $adminUser->name }}</span>
+                            <i class="bi bi-chevron-down small text-muted-ui d-none d-md-inline" style="font-size: 0.65rem;"></i>
                         </button>
-                        <div class="dropdown-menu dropdown-menu-end shadow-sm border p-2" style="min-width: 220px;">
-                            <div class="px-2 py-2 border-bottom mb-1" style="border-color: var(--ui-border) !important;">
-                                <div class="fw-semibold small">{{ $adminUser->name }}</div>
-                                <div class="text-muted-ui" style="font-size: 0.74rem;">{{ $adminUser->email }}</div>
+                        <div class="dropdown-menu dropdown-menu-end shadow-sm border p-2" style="min-width: 240px; border-color: var(--ui-border) !important;">
+                            <div class="px-2 py-2 border-bottom mb-1 d-flex align-items-center gap-2" style="border-color: var(--ui-border) !important;">
+                                <span class="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-semibold flex-shrink-0" style="width: 32px; height: 32px; font-size: 0.72rem; background-color: var(--ui-primary);">
+                                    {{ $initials }}
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="fw-semibold small text-navy text-truncate">{{ $adminUser->name }}</div>
+                                    <div class="text-muted-ui text-truncate" style="font-size: 0.72rem;">{{ $adminUser->email }}</div>
+                                </div>
                             </div>
                             <a class="dropdown-item rounded-2 small py-1" href="{{ route('admin.settings') }}"><i class="bi bi-sliders me-2"></i>Platform Settings</a>
                             <a class="dropdown-item rounded-2 small py-1" href="{{ route('admin.audit-logs') }}"><i class="bi bi-shield-check me-2"></i>Audit Logs</a>
@@ -348,7 +426,7 @@
     </div>
 
     {{-- Command Palette Modal (⌘K) --}}
-    <div x-show="cmdOpen" x-cloak :class="cmdOpen ? 'd-flex' : 'd-none'" class="position-fixed top-0 start-0 w-100 h-100 align-items-start justify-content-center pt-5 px-3" style="z-index: 1090; background: rgba(9, 9, 11, 0.45);" @click.self="cmdOpen = false">
+    <div x-show="cmdOpen" x-cloak :class="cmdOpen ? 'd-flex' : 'd-none'" class="position-fixed top-0 start-0 w-100 h-100 align-items-start justify-content-center pt-5 px-3" style="z-index: 1090; background: rgba(23, 37, 54, 0.45);" @click.self="cmdOpen = false">
         <div class="shadcn-card w-100 shadow-lg overflow-hidden" style="max-width: 520px; margin-top: 6vh;">
             <div class="d-flex align-items-center gap-2 px-3 py-2 border-bottom" style="border-color: var(--ui-border) !important;">
                 <i class="bi bi-search text-muted-ui"></i>

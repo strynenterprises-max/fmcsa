@@ -78,8 +78,8 @@
                              style="height: 100%; justify-content: flex-end; cursor: pointer;"
                              @mouseenter="hovered = item"
                              @mouseleave="hovered = null">
-                            <div :style="'width: 10px; background: #D4D4D8; border-radius: 3px 3px 0 0; height: ' + Math.max(4, Math.round(((item.total - item.success) / maxTotal) * 96)) + 'px'"></div>
-                            <div :style="'width: 10px; background: #09090B; border-radius: 0 0 2px 2px; height: ' + Math.max(4, Math.round((item.success / maxTotal) * 96)) + 'px'"></div>
+                            <div :style="'width: 10px; background: #CBD5E1; border-radius: 3px 3px 0 0; height: ' + Math.max(4, Math.round(((item.total - item.success) / maxTotal) * 96)) + 'px'"></div>
+                            <div :style="'width: 10px; background: #172536; border-radius: 0 0 2px 2px; height: ' + Math.max(4, Math.round((item.success / maxTotal) * 96)) + 'px'"></div>
                         </div>
                     </template>
                 </div>
@@ -170,8 +170,8 @@
 
             <div class="mt-3">
                 <svg viewBox="0 0 300 90" class="w-100" style="height: 88px; overflow: visible;">
-                    <path d="M0,72 C40,70 65,68 100,56 C135,44 165,58 205,40 C245,22 270,30 300,26" fill="none" stroke="#09090B" stroke-width="2" stroke-linecap="round"/>
-                    <circle cx="215" cy="36" r="4.5" fill="#09090B" stroke="#FFFFFF" stroke-width="2"/>
+                    <path d="M0,72 C40,70 65,68 100,56 C135,44 165,58 205,40 C245,22 270,30 300,26" fill="none" stroke="#172536" stroke-width="2" stroke-linecap="round"/>
+                    <circle cx="215" cy="36" r="4.5" fill="#27815C" stroke="#FFFFFF" stroke-width="2"/>
                 </svg>
                 <div class="d-flex justify-content-between text-muted-ui mt-1" style="font-size: 0.68rem;">
                     @foreach ($chartSeries['monthly'] as $m)
@@ -308,22 +308,22 @@
                 <div class="col-6 col-md-3" style="cursor: pointer;" @click="statusTab = statusTab === 'completed' ? 'all' : 'completed'">
                     <div class="fs-5 fw-bold tabular-nums">{{ $stats['successful_scrapes'] }}</div>
                     <div class="small text-muted-ui mb-1">Completed <span style="color: var(--ui-accent-green);">{{ $completedPct }}%</span></div>
-                    <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar bg-dark" style="width: {{ $completedPct }}%"></div></div>
+                    <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar" style="background: var(--ui-accent); width: {{ $completedPct }}%"></div></div>
                 </div>
                 <div class="col-6 col-md-3" style="cursor: pointer;" @click="statusTab = statusTab === 'pending' ? 'all' : 'pending'">
                     <div class="fs-5 fw-bold tabular-nums">{{ $stats['queued_jobs'] }}</div>
                     <div class="small text-muted-ui mb-1">In Queue <span>{{ $queuedPct }}%</span></div>
-                    <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar bg-dark" style="width: {{ $queuedPct }}%"></div></div>
+                    <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar" style="background: var(--ui-primary); width: {{ $queuedPct }}%"></div></div>
                 </div>
                 <div class="col-6 col-md-3" style="cursor: pointer;" @click="statusTab = statusTab === 'failed' ? 'all' : 'failed'">
                     <div class="fs-5 fw-bold tabular-nums">{{ $stats['failed_scrapes'] }}</div>
                     <div class="small text-muted-ui mb-1">Failed <span style="color: var(--ui-accent-red);">{{ $failedPct }}%</span></div>
-                    <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar bg-dark" style="width: {{ $failedPct }}%"></div></div>
+                    <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar bg-danger" style="width: {{ $failedPct }}%"></div></div>
                 </div>
                 <div class="col-6 col-md-3" style="cursor: pointer;" @click="statusTab = 'all'">
                     <div class="fs-5 fw-bold tabular-nums">{{ $stats['total_searches'] }}</div>
                     <div class="small text-muted-ui mb-1">All Jobs</div>
-                    <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar bg-dark" style="width: 100%"></div></div>
+                    <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar" style="background: var(--ui-primary); width: 100%"></div></div>
                 </div>
             </div>
 
