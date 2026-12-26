@@ -5,16 +5,6 @@
     $totalScrapes = max(1, $stats['successful_scrapes'] + $stats['failed_scrapes']);
     $successRate = round(($stats['successful_scrapes'] / $totalScrapes) * 100, 1);
     $activeTotal = $stats['active_subscriptions'] + $stats['trial_subscriptions'];
-
-    $barSeries = [
-        ['28 Oct', 26, 18], ['29 Oct', 18, 12], ['30 Oct', 30, 22], ['31 Oct', 27, 20],
-        ['01 Nov', 22, 16], ['02 Nov', 19, 14], ['03 Nov', 29, 21], ['04 Nov', 21, 15],
-        ['05 Nov', 23, 17], ['06 Nov', 16, 12], ['07 Nov', 20, 14], ['08 Nov', 18, 13],
-        ['09 Nov', 28, 22], ['10 Nov', 20, 15], ['11 Nov', 26, 19], ['12 Nov', 18, 12],
-        ['13 Nov', 29, 21], ['14 Nov', 24, 17], ['15 Nov', 21, 15], ['16 Nov', 29, 21],
-        ['17 Nov', 27, 19], ['18 Nov', 20, 14], ['19 Nov', 17, 12], ['20 Nov', 28, 20],
-        ['21 Nov', 21, 15], ['22 Nov', 18, 12], ['23 Nov', 28, 21],
-    ];
 @endphp
 
 {{-- Page Title & Action Strip --}}
@@ -23,23 +13,33 @@
     <div class="d-flex align-items-center gap-2">
         <span class="shadcn-btn-outline d-inline-flex align-items-center gap-2">
             <i class="bi bi-calendar3 text-muted-ui"></i>
-            <span class="tabular-nums">{{ now()->subDays(27)->format('d M Y') }} - {{ now()->format('d M Y') }}</span>
+            <span class="tabular-nums">{{ now()->subDays(13)->format('d M Y') }} - {{ now()->format('d M Y') }}</span>
         </span>
-        <a href="{{ route('admin.companies.index') }}" class="btn shadcn-btn-dark d-inline-flex align-items-center gap-2">
+        <a href="{{ route('admin.export') }}" class="btn shadcn-btn-dark d-inline-flex align-items-center gap-2">
             <i class="bi bi-download"></i>
-            <span>Manage Companies</span>
+            <span>Export</span>
         </a>
     </div>
 </div>
 
-{{-- Row 1: Scraping Activity Chart + 2x2 KPI Cards --}}
+{{-- Row 1: Live Scraping Activity Chart + 2x2 KPI Cards --}}
 <div class="row g-3 mb-3">
     <div class="col-lg-6">
-        <div class="shadcn-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between" x-data="{ period: 'daily' }">
+        <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between"
+             x-data="{
+                period: 'daily',
+                series: @js($chartSeries),
+                hovered: null,
+                get activeData() { return this.series[this.period] || []; },
+                get maxTotal() {
+                    const m = Math.max(...this.activeData.map(d => d.total), 1);
+                    return m;
+                }
+             }">
             <div class="d-flex justify-content-between align-items-start mb-3">
                 <div>
                     <div class="fw-semibold">Scraping Activity</div>
-                    <div class="text-muted-ui small">Last 28 days</div>
+                    <div class="text-muted-ui small" x-text="period === 'daily' ? 'Last 14 days' : (period === 'weekly' ? 'Last 8 weeks' : 'Last 6 months')"></div>
                 </div>
                 <div class="btn-group btn-group-sm" style="background: var(--ui-muted); padding: 2px; border-radius: 7px;">
                     <button type="button" class="btn btn-sm border-0 rounded-2 px-2 py-1" :class="period === 'daily' ? 'bg-white shadow-sm fw-semibold' : 'text-muted-ui'" @click="period = 'daily'" style="font-size: 0.75rem;">Daily</button>
@@ -48,35 +48,45 @@
                 </div>
             </div>
 
-            <div class="d-flex gap-4 mb-3">
-                <div>
-                    <div class="small text-muted-ui d-flex align-items-center gap-1">
-                        <span class="d-inline-block rounded-circle" style="width: 7px; height: 7px; background: #09090B;"></span>
-                        <span>Successful</span>
+            <div class="d-flex justify-content-between align-items-end mb-3">
+                <div class="d-flex gap-4">
+                    <div>
+                        <div class="small text-muted-ui d-flex align-items-center gap-1">
+                            <span class="d-inline-block rounded-circle" style="width: 7px; height: 7px; background: #09090B;"></span>
+                            <span>Successful</span>
+                        </div>
+                        <div class="fs-5 fw-bold tabular-nums">{{ number_format($stats['successful_scrapes']) }}</div>
                     </div>
-                    <div class="fs-5 fw-bold tabular-nums">{{ number_format($stats['successful_scrapes']) }}</div>
+                    <div>
+                        <div class="small text-muted-ui d-flex align-items-center gap-1">
+                            <span class="d-inline-block rounded-circle" style="width: 7px; height: 7px; background: #D4D4D8;"></span>
+                            <span>Total Searches</span>
+                        </div>
+                        <div class="fs-5 fw-bold text-muted-ui tabular-nums">{{ number_format($stats['total_searches']) }}</div>
+                    </div>
                 </div>
-                <div>
-                    <div class="small text-muted-ui d-flex align-items-center gap-1">
-                        <span class="d-inline-block rounded-circle" style="width: 7px; height: 7px; background: #D4D4D8;"></span>
-                        <span>Total Searches</span>
-                    </div>
-                    <div class="fs-5 fw-bold text-muted-ui tabular-nums">{{ number_format($stats['total_searches']) }}</div>
+                <div x-show="hovered" x-cloak class="small px-2 py-1 rounded-2 border bg-light tabular-nums" style="font-size: 0.74rem;">
+                    <strong x-text="hovered?.label"></strong>: <span x-text="hovered?.success"></span> ok / <span x-text="hovered?.total"></span> total
                 </div>
             </div>
 
-            {{-- Stacked Monochrome Bar Chart --}}
+            {{-- Dynamic Stacked Monochrome Bar Chart --}}
             <div>
-                <div class="d-flex align-items-end justify-content-between gap-1" style="height: 112px;">
-                    @foreach ($barSeries as [$lbl, $topH, $botH])
-                        <div class="d-flex flex-column align-items-center flex-grow-1" style="height: 100%; justify-content: flex-end;" title="{{ $lbl }}">
-                            <div style="width: 6px; height: {{ $topH }}px; background: #D4D4D8; border-radius: 3px 3px 0 0;"></div>
-                            <div style="width: 6px; height: {{ $botH }}px; background: #09090B; border-radius: 0 0 2px 2px;"></div>
+                <div class="d-flex align-items-end justify-content-between gap-2" style="height: 112px;">
+                    <template x-for="(item, idx) in activeData" :key="idx">
+                        <div class="d-flex flex-column align-items-center flex-grow-1"
+                             style="height: 100%; justify-content: flex-end; cursor: pointer;"
+                             @mouseenter="hovered = item"
+                             @mouseleave="hovered = null">
+                            <div :style="'width: 10px; background: #D4D4D8; border-radius: 3px 3px 0 0; height: ' + Math.max(4, Math.round(((item.total - item.success) / maxTotal) * 96)) + 'px'"></div>
+                            <div :style="'width: 10px; background: #09090B; border-radius: 0 0 2px 2px; height: ' + Math.max(4, Math.round((item.success / maxTotal) * 96)) + 'px'"></div>
                         </div>
-                    @endforeach
+                    </template>
                 </div>
-                <div class="d-flex justify-content-between text-muted-ui mt-2" style="font-size: 0.68rem;">
-                    <span>Oct 28</span><span>Nov 3</span><span>Nov 9</span><span>Nov 15</span><span>Nov 21</span><span>Nov 24</span>
+                <div class="d-flex justify-content-between text-muted-ui mt-2 tabular-nums" style="font-size: 0.68rem;">
+                    <span x-text="activeData[0]?.label ?? ''"></span>
+                    <span x-text="activeData[Math.floor(activeData.length / 2)]?.label ?? ''"></span>
+                    <span x-text="activeData[activeData.length - 1]?.label ?? ''"></span>
                 </div>
             </div>
         </div>
@@ -86,7 +96,7 @@
     <div class="col-lg-6">
         <div class="row g-3 h-100">
             <div class="col-sm-6">
-                <div class="shadcn-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+                <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
                     <div class="d-flex justify-content-between align-items-center text-muted-ui small">
                         <span>Total Companies</span>
                         <i class="bi bi-buildings"></i>
@@ -100,7 +110,7 @@
             </div>
 
             <div class="col-sm-6">
-                <div class="shadcn-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+                <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
                     <div class="d-flex justify-content-between align-items-center text-muted-ui small">
                         <span>Active Subscriptions</span>
                         <i class="bi bi-graph-up-arrow"></i>
@@ -114,7 +124,7 @@
             </div>
 
             <div class="col-sm-6">
-                <div class="shadcn-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+                <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
                     <div class="d-flex justify-content-between align-items-center text-muted-ui small">
                         <span>Stored Carriers</span>
                         <i class="bi bi-truck"></i>
@@ -128,7 +138,7 @@
             </div>
 
             <div class="col-sm-6">
-                <div class="shadcn-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+                <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
                     <div class="d-flex justify-content-between align-items-center text-muted-ui small">
                         <span>Success Rate</span>
                         <i class="bi bi-shield-check"></i>
@@ -144,14 +154,14 @@
     </div>
 </div>
 
-{{-- Row 2: Total Searches Spline + System Overview Card --}}
+{{-- Row 2: Carrier Lookups Spline + Platform Health & Capacity --}}
 <div class="row g-3 mb-3">
     <div class="col-lg-4">
-        <div class="shadcn-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+        <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
             <div>
                 <div class="d-flex justify-content-between align-items-center">
                     <span class="fw-semibold">Carrier Lookups</span>
-                    <a href="{{ route('admin.scraping-jobs') }}" class="text-muted-ui text-decoration-none"><i class="bi bi-three-dots"></i></a>
+                    <a href="{{ route('admin.scraping-jobs') }}" class="text-muted-ui text-decoration-none" title="View all jobs"><i class="bi bi-three-dots"></i></a>
                 </div>
                 <div class="text-muted-ui small mb-2">Platform-wide SAFER requests</div>
                 <div class="fs-3 fw-bold tabular-nums">{{ number_format($stats['total_searches']) }}</div>
@@ -164,14 +174,16 @@
                     <circle cx="215" cy="36" r="4.5" fill="#09090B" stroke="#FFFFFF" stroke-width="2"/>
                 </svg>
                 <div class="d-flex justify-content-between text-muted-ui mt-1" style="font-size: 0.68rem;">
-                    <span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span>
+                    @foreach ($chartSeries['monthly'] as $m)
+                        <span>{{ substr($m['label'], 0, 3) }}</span>
+                    @endforeach
                 </div>
             </div>
         </div>
     </div>
 
     <div class="col-lg-8">
-        <div class="shadcn-card p-3 p-md-4 h-100">
+        <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100">
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                 <div>
                     <div class="fw-semibold">Platform Health &amp; Capacity</div>
@@ -206,32 +218,32 @@
                     <div class="rounded-3 p-3 p-md-4" style="background: #F4F4F5; border: 1px solid var(--ui-border);">
                         <div class="row g-3">
                             <div class="col-6">
-                                <div class="bg-white rounded-2 p-3 border" style="border-color: var(--ui-border) !important;">
+                                <a href="{{ route('admin.scraping-jobs') }}" class="d-block text-decoration-none text-dark bg-white rounded-2 p-3 border" style="border-color: var(--ui-border) !important;">
                                     <div class="text-muted-ui small">Active Queue</div>
                                     <div class="fs-5 fw-bold tabular-nums">{{ $stats['queued_jobs'] }}</div>
                                     <div class="text-muted-ui" style="font-size: 0.72rem;">Pending &amp; processing</div>
-                                </div>
+                                </a>
                             </div>
                             <div class="col-6">
-                                <div class="bg-white rounded-2 p-3 border" style="border-color: var(--ui-border) !important;">
+                                <a href="{{ route('admin.scraping-logs') }}" class="d-block text-decoration-none text-dark bg-white rounded-2 p-3 border" style="border-color: var(--ui-border) !important;">
                                     <div class="text-muted-ui small">Failed Scrapes</div>
                                     <div class="fs-5 fw-bold tabular-nums">{{ $stats['failed_scrapes'] }}</div>
                                     <div class="text-muted-ui" style="font-size: 0.72rem;">Logged with error codes</div>
-                                </div>
+                                </a>
                             </div>
                             <div class="col-6">
-                                <div class="bg-white rounded-2 p-3 border" style="border-color: var(--ui-border) !important;">
+                                <a href="{{ route('admin.subscriptions.index') }}" class="d-block text-decoration-none text-dark bg-white rounded-2 p-3 border" style="border-color: var(--ui-border) !important;">
                                     <div class="text-muted-ui small">Expired / Cancelled</div>
                                     <div class="fs-5 fw-bold tabular-nums">{{ $stats['expired_subscriptions'] }}</div>
                                     <div class="text-muted-ui" style="font-size: 0.72rem;">Inactive subscriptions</div>
-                                </div>
+                                </a>
                             </div>
                             <div class="col-6">
-                                <div class="bg-white rounded-2 p-3 border" style="border-color: var(--ui-border) !important;">
+                                <a href="{{ route('admin.export') }}" class="d-block text-decoration-none text-dark bg-white rounded-2 p-3 border" style="border-color: var(--ui-border) !important;">
                                     <div class="text-muted-ui small">Completed Exports</div>
                                     <div class="fs-5 fw-bold tabular-nums">{{ $stats['total_exports'] }}</div>
-                                    <div class="text-muted-ui" style="font-size: 0.72rem;">XLSX &amp; CSV files</div>
-                                </div>
+                                    <div class="text-muted-ui" style="font-size: 0.72rem;">Download admin CSV</div>
+                                </a>
                             </div>
                         </div>
                     </div>
@@ -244,7 +256,7 @@
 {{-- Row 3: Recent Companies + Track Scraping Jobs --}}
 <div class="row g-3">
     <div class="col-lg-4">
-        <div class="shadcn-card p-3 p-md-4 h-100">
+        <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div>
                     <div class="fw-semibold">Recent Companies</div>
@@ -255,18 +267,18 @@
 
             <div class="d-grid gap-3">
                 @forelse ($recentCompanies->take(5) as $comp)
-                    <div class="d-flex align-items-center justify-content-between">
+                    <a href="{{ route('admin.companies.show', $comp) }}" class="d-flex align-items-center justify-content-between text-decoration-none text-dark p-1 rounded-2" style="transition: background 0.12s;">
                         <div class="d-flex align-items-center gap-2 min-w-0">
                             <span class="d-inline-flex align-items-center justify-content-center rounded-2 border fw-semibold flex-shrink-0" style="width: 34px; height: 34px; background: var(--ui-muted); border-color: var(--ui-border) !important; font-size: 0.75rem;">
                                 {{ strtoupper(substr($comp->name, 0, 2)) }}
                             </span>
                             <div class="text-truncate">
-                                <a href="{{ route('admin.companies.show', $comp) }}" class="text-dark text-decoration-none fw-medium small d-block text-truncate">{{ $comp->name }}</a>
+                                <span class="fw-medium small d-block text-truncate">{{ $comp->name }}</span>
                                 <span class="text-muted-ui" style="font-size: 0.72rem;">{{ $comp->latestSubscription?->plan?->name ?? 'No Plan' }}</span>
                             </div>
                         </div>
                         <span class="small text-muted-ui flex-shrink-0">{{ ucfirst($comp->status) }}</span>
-                    </div>
+                    </a>
                 @empty
                     <div class="text-muted-ui small py-3 text-center">No companies registered yet.</div>
                 @endforelse
@@ -275,48 +287,53 @@
     </div>
 
     <div class="col-lg-8">
-        <div class="shadcn-card p-3 p-md-4 h-100" x-data="{ jobFilter: '' }">
+        <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100" x-data="{ jobFilter: '', statusTab: 'all' }">
             <div class="d-flex justify-content-between align-items-start mb-3">
                 <div>
                     <div class="fw-semibold">Track Scraping Jobs</div>
                     <div class="text-muted-ui small">Monitor SAFER lookups and collection status</div>
                 </div>
-                <a href="{{ route('admin.scraping-jobs') }}" class="shadcn-btn-outline text-decoration-none d-inline-flex align-items-center gap-1">
-                    <i class="bi bi-arrow-up-right"></i><span>All Jobs</span>
+                <a href="{{ route('admin.export') }}" class="shadcn-btn-outline text-decoration-none d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-download"></i><span>Export CSV</span>
                 </a>
             </div>
 
-            {{-- 4 Inline Status Counters with Progress Bars --}}
+            {{-- 4 Clickable Status Counters --}}
             <div class="row g-3 mb-3">
                 @php
-                    $completedPct = $totalScrapes > 0 ? min(100, round(($stats['successful_scrapes'] / max(1, $stats['total_searches'])) * 100)) : 0;
-                    $queuedPct = min(100, round(($stats['queued_jobs'] / max(1, $stats['total_searches'])) * 100));
-                    $failedPct = min(100, round(($stats['failed_scrapes'] / max(1, $stats['total_searches'])) * 100));
+                    $completedPct = $stats['total_searches'] > 0 ? min(100, round(($stats['successful_scrapes'] / $stats['total_searches']) * 100)) : 0;
+                    $queuedPct = $stats['total_searches'] > 0 ? min(100, round(($stats['queued_jobs'] / $stats['total_searches']) * 100)) : 0;
+                    $failedPct = $stats['total_searches'] > 0 ? min(100, round(($stats['failed_scrapes'] / $stats['total_searches']) * 100)) : 0;
                 @endphp
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-3" style="cursor: pointer;" @click="statusTab = statusTab === 'completed' ? 'all' : 'completed'">
                     <div class="fs-5 fw-bold tabular-nums">{{ $stats['successful_scrapes'] }}</div>
                     <div class="small text-muted-ui mb-1">Completed <span style="color: var(--ui-accent-green);">{{ $completedPct }}%</span></div>
                     <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar bg-dark" style="width: {{ $completedPct }}%"></div></div>
                 </div>
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-3" style="cursor: pointer;" @click="statusTab = statusTab === 'pending' ? 'all' : 'pending'">
                     <div class="fs-5 fw-bold tabular-nums">{{ $stats['queued_jobs'] }}</div>
                     <div class="small text-muted-ui mb-1">In Queue <span>{{ $queuedPct }}%</span></div>
                     <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar bg-dark" style="width: {{ $queuedPct }}%"></div></div>
                 </div>
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-3" style="cursor: pointer;" @click="statusTab = statusTab === 'failed' ? 'all' : 'failed'">
                     <div class="fs-5 fw-bold tabular-nums">{{ $stats['failed_scrapes'] }}</div>
                     <div class="small text-muted-ui mb-1">Failed <span style="color: var(--ui-accent-red);">{{ $failedPct }}%</span></div>
                     <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar bg-dark" style="width: {{ $failedPct }}%"></div></div>
                 </div>
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-3" style="cursor: pointer;" @click="statusTab = 'all'">
                     <div class="fs-5 fw-bold tabular-nums">{{ $stats['total_searches'] }}</div>
-                    <div class="small text-muted-ui mb-1">Total Jobs</div>
+                    <div class="small text-muted-ui mb-1">All Jobs</div>
                     <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar bg-dark" style="width: 100%"></div></div>
                 </div>
             </div>
 
-            <div class="mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <input type="text" class="form-control form-control-sm" style="max-width: 240px; border-color: var(--ui-border);" placeholder="Filter jobs..." x-model="jobFilter">
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn shadcn-btn-outline" :class="statusTab === 'all' && 'fw-semibold bg-light'" @click="statusTab = 'all'">All</button>
+                    <button type="button" class="btn shadcn-btn-outline" :class="statusTab === 'completed' && 'fw-semibold bg-light'" @click="statusTab = 'completed'">Completed</button>
+                    <button type="button" class="btn shadcn-btn-outline" :class="statusTab === 'failed' && 'fw-semibold bg-light'" @click="statusTab = 'failed'">Failed</button>
+                </div>
             </div>
 
             <div class="table-responsive">
@@ -332,10 +349,16 @@
                         </tr>
                     </thead>
                     <tbody class="tabular-nums">
-                        @forelse ($recentJobs->take(6) as $job)
-                            <tr x-show="jobFilter === '' || '{{ strtolower(($job->company?->name ?? '') . ' ' . $job->search_query . ' ' . $job->status) }}'.includes(jobFilter.toLowerCase())">
+                        @forelse ($recentJobs->take(8) as $job)
+                            <tr x-show="(statusTab === 'all' || statusTab === '{{ $job->status }}') && (jobFilter === '' || '{{ strtolower(($job->company?->name ?? '') . ' ' . $job->search_query . ' ' . $job->status) }}'.includes(jobFilter.toLowerCase()))">
                                 <td class="text-muted-ui">#{{ $job->id }}</td>
-                                <td class="fw-medium">{{ $job->company?->name ?? 'N/A' }}</td>
+                                <td class="fw-medium">
+                                    @if ($job->company)
+                                        <a href="{{ route('admin.companies.show', $job->company) }}" class="text-dark text-decoration-none">{{ $job->company->name }}</a>
+                                    @else
+                                        N/A
+                                    @endif
+                                </td>
                                 <td class="text-uppercase text-muted-ui">{{ $job->search_type }}</td>
                                 <td class="fw-medium">{{ $job->search_query }}</td>
                                 <td>

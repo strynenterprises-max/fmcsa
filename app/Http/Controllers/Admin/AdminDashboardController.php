@@ -9,7 +9,9 @@ use App\Models\ExportJob;
 use App\Models\ScrapingJob;
 use App\Models\Subscription;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminDashboardController extends Controller
 {
@@ -41,9 +43,104 @@ class AdminDashboardController extends Controller
 
         $recentJobs = ScrapingJob::with(['company', 'carrier'])
             ->latest()
-            ->limit(10)
+            ->limit(15)
             ->get();
 
-        return view('admin.dashboard', compact('stats', 'recentCompanies', 'recentJobs'));
+        $chartSeries = [
+            'daily' => $this->buildDailySeries(14),
+            'weekly' => $this->buildWeeklySeries(8),
+            'monthly' => $this->buildMonthlySeries(6),
+        ];
+
+        return view('admin.dashboard', compact('stats', 'recentCompanies', 'recentJobs', 'chartSeries'));
+    }
+
+    public function export(): StreamedResponse
+    {
+        $fileName = 'saferintel-admin-report-' . now()->format('Ymd-His') . '.csv';
+        $jobs = ScrapingJob::with(['company', 'carrier'])->latest()->limit(500)->get();
+
+        return response()->streamDownload(function () use ($jobs) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['Job ID', 'Company', 'Search Type', 'Query', 'Carrier', 'Status', 'Error Code', 'Duration (ms)', 'Created At']);
+
+            foreach ($jobs as $job) {
+                fputcsv($handle, [
+                    $job->id,
+                    $job->company?->name ?? 'N/A',
+                    strtoupper($job->search_type),
+                    $job->search_query,
+                    $job->carrier?->legal_name ?? 'N/A',
+                    $job->status,
+                    $job->error_code ?? '',
+                    $job->duration_ms ?? '',
+                    $job->created_at?->toDateTimeString() ?? '',
+                ]);
+            }
+
+            fclose($handle);
+        }, $fileName, [
+            'Content-Type' => 'text/csv',
+        ]);
+    }
+
+    private function buildDailySeries(int $days): array
+    {
+        $start = now()->subDays($days - 1)->startOfDay();
+        $jobs = ScrapingJob::where('created_at', '>=', $start)->get(['status', 'created_at']);
+
+        $series = [];
+        for ($i = $days - 1; $i >= 0; $i--) {
+            $day = now()->subDays($i);
+            $key = $day->format('Y-m-d');
+            $dayJobs = $jobs->filter(fn ($j) => $j->created_at?->format('Y-m-d') === $key);
+            $series[] = [
+                'label' => $day->format('M d'),
+                'success' => $dayJobs->where('status', 'completed')->count(),
+                'total' => $dayJobs->count(),
+            ];
+        }
+
+        return $series;
+    }
+
+    private function buildWeeklySeries(int $weeks): array
+    {
+        $start = now()->subWeeks($weeks - 1)->startOfWeek();
+        $jobs = ScrapingJob::where('created_at', '>=', $start)->get(['status', 'created_at']);
+
+        $series = [];
+        for ($i = $weeks - 1; $i >= 0; $i--) {
+            $weekStart = now()->subWeeks($i)->startOfWeek();
+            $weekEnd = (clone $weekStart)->endOfWeek();
+            $weekJobs = $jobs->filter(fn ($j) => $j->created_at && $j->created_at->between($weekStart, $weekEnd));
+            $series[] = [
+                'label' => $weekStart->format('M d'),
+                'success' => $weekJobs->where('status', 'completed')->count(),
+                'total' => $weekJobs->count(),
+            ];
+        }
+
+        return $series;
+    }
+
+    private function buildMonthlySeries(int $months): array
+    {
+        $start = Carbon::now()->subMonths($months - 1)->startOfMonth();
+        $jobs = ScrapingJob::where('created_at', '>=', $start)->get(['status', 'created_at']);
+
+        $series = [];
+        for ($i = $months - 1; $i >= 0; $i--) {
+            $month = Carbon::now()->subMonths($i);
+            $key = $month->format('Y-m');
+            $monthJobs = $jobs->filter(fn ($j) => $j->created_at?->format('Y-m') === $key);
+            $series[] = [
+                'label' => $month->format('M Y'),
+                'success' => $monthJobs->where('status', 'completed')->count(),
+                'total' => $monthJobs->count(),
+            ];
+        }
+
+        return $series;
     }
 }

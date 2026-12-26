@@ -108,6 +108,7 @@ Route::prefix('app')->name('company.')->middleware(['auth', 'company.access'])->
 // Super Admin Dashboard
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'super_admin'])->group(function () {
     Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/export', [AdminDashboardController::class, 'export'])->name('export');
 
     Route::get('/companies', [AdminCompanyController::class, 'index'])->name('companies.index');
     Route::get('/companies/{company}', [AdminCompanyController::class, 'show'])->name('companies.show');
