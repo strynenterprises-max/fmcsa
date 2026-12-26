@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Carrier;
+use App\Models\CarrierSnapshot;
+use App\Models\CompanyCarrier;
 use App\Models\PlatformSetting;
 use App\Models\ScrapingJob;
 use App\Models\ScrapingLog;
@@ -102,17 +104,74 @@ class AdminOperationsController extends Controller
 
     public function carriers(Request $request): View
     {
-        $query = Carrier::query();
+        $query = Carrier::withCount(['snapshots', 'companyCarriers']);
+
         if ($q = trim((string) $request->query('q'))) {
             $query->where(function ($sub) use ($q) {
                 $sub->where('legal_name', 'like', "%{$q}%")
+                    ->orWhere('dba_name', 'like', "%{$q}%")
                     ->orWhere('usdot_number', 'like', "%{$q}%")
-                    ->orWhere('mc_number', 'like', "%{$q}%");
+                    ->orWhere('mc_number', 'like', "%{$q}%")
+                    ->orWhere('mx_number', 'like', "%{$q}%");
             });
         }
+
+        if ($status = $request->query('status')) {
+            if ($status === 'active') {
+                $query->where('usdot_status', 'like', '%ACTIVE%');
+            } elseif ($status === 'inactive') {
+                $query->where(function ($sub) {
+                    $sub->whereNull('usdot_status')->orWhere('usdot_status', 'not like', '%ACTIVE%');
+                });
+            }
+        }
+
+        if ($state = trim((string) $request->query('state'))) {
+            $query->where('physical_state', strtoupper($state));
+        }
+
         $carriers = $query->latest('last_snapshot_at')->paginate(25)->withQueryString();
 
-        return view('admin.carriers.index', compact('carriers'));
+        $carrierStats = [
+            'total' => Carrier::count(),
+            'active' => Carrier::where('usdot_status', 'like', '%ACTIVE%')->count(),
+            'snapshots' => CarrierSnapshot::count(),
+            'saved_links' => CompanyCarrier::where('is_saved', true)->count(),
+        ];
+
+        return view('admin.carriers.index', compact('carriers', 'carrierStats'));
+    }
+
+    public function exportCarriers(): StreamedResponse
+    {
+        $fileName = 'saferintel-carriers-' . now()->format('Ymd-His') . '.csv';
+        $carriers = Carrier::withCount(['snapshots', 'companyCarriers'])->latest('last_snapshot_at')->get();
+
+        return response()->streamDownload(function () use ($carriers) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['ID', 'Legal Name', 'DBA', 'USDOT', 'MC', 'MX', 'State', 'USDOT Status', 'Power Units', 'Drivers', 'Safety Rating', 'Snapshots', 'Saved By Companies', 'Last Snapshot']);
+
+            foreach ($carriers as $c) {
+                fputcsv($handle, [
+                    $c->id,
+                    $c->legal_name ?? 'Unavailable',
+                    $c->dba_name ?? '',
+                    $c->usdot_number ?? '',
+                    $c->mc_number ?? '',
+                    $c->mx_number ?? '',
+                    $c->physical_state ?? '',
+                    $c->usdot_status ?? 'Unavailable',
+                    $c->power_units ?? 'Unavailable',
+                    $c->drivers ?? 'Unavailable',
+                    $c->safety_rating ?? 'Unavailable',
+                    $c->snapshots_count,
+                    $c->company_carriers_count,
+                    $c->last_snapshot_at?->toDateTimeString() ?? '',
+                ]);
+            }
+
+            fclose($handle);
+        }, $fileName, ['Content-Type' => 'text/csv']);
     }
 
     public function scrapingJobs(): View

@@ -133,6 +133,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'super_admin'])->gro
     Route::get('/users/export', [AdminOperationsController::class, 'exportUsers'])->name('users.export');
     Route::post('/users/{user}/toggle-status', [AdminOperationsController::class, 'toggleUserStatus'])->name('users.toggle-status');
     Route::get('/carriers', [AdminOperationsController::class, 'carriers'])->name('carriers.index');
+    Route::get('/carriers/export', [AdminOperationsController::class, 'exportCarriers'])->name('carriers.export');
     Route::get('/scraping-jobs', [AdminOperationsController::class, 'scrapingJobs'])->name('scraping-jobs');
     Route::get('/scraping-logs', [AdminOperationsController::class, 'scrapingLogs'])->name('scraping-logs');
     Route::get('/subscriptions', [AdminOperationsController::class, 'subscriptions'])->name('subscriptions.index');
