@@ -12,16 +12,93 @@ use App\Models\Subscription;
 use App\Models\SubscriptionInvoice;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminOperationsController extends Controller
 {
-    public function users(): View
+    public function users(Request $request): View
     {
-        $users = User::with('companies')->latest()->paginate(25);
+        $query = User::with('companies');
 
-        return view('admin.users.index', compact('users'));
+        if ($q = trim((string) $request->query('q'))) {
+            $query->where(function ($sub) use ($q) {
+                $sub->where('name', 'like', "%{$q}%")
+                    ->orWhere('email', 'like', "%{$q}%")
+                    ->orWhere('phone', 'like', "%{$q}%");
+            });
+        }
+
+        if ($role = $request->query('role')) {
+            if ($role === 'super_admin') {
+                $query->where('is_super_admin', true);
+            } elseif ($role === 'tenant') {
+                $query->where('is_super_admin', false);
+            }
+        }
+
+        if ($status = $request->query('status')) {
+            if ($status === 'active') {
+                $query->where('is_active', true);
+            } elseif ($status === 'inactive') {
+                $query->where('is_active', false);
+            } elseif ($status === 'unverified') {
+                $query->whereNull('email_verified_at');
+            }
+        }
+
+        $users = $query->latest()->paginate(25)->withQueryString();
+
+        $userStats = [
+            'total' => User::count(),
+            'active' => User::where('is_active', true)->count(),
+            'verified' => User::whereNotNull('email_verified_at')->count(),
+            'super_admins' => User::where('is_super_admin', true)->count(),
+        ];
+
+        return view('admin.users.index', compact('users', 'userStats'));
+    }
+
+    public function exportUsers(): StreamedResponse
+    {
+        $fileName = 'saferintel-users-' . now()->format('Ymd-His') . '.csv';
+        $users = User::with('companies')->latest()->get();
+
+        return response()->streamDownload(function () use ($users) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['ID', 'Name', 'Email', 'Phone', 'Role', 'Companies', 'Verified', 'Active', 'Last Login', 'Created At']);
+
+            foreach ($users as $u) {
+                fputcsv($handle, [
+                    $u->id,
+                    $u->name,
+                    $u->email,
+                    $u->phone ?? '',
+                    $u->is_super_admin ? 'Super Admin' : 'Tenant User',
+                    $u->companies->pluck('name')->implode('; '),
+                    $u->email_verified_at ? 'Yes' : 'No',
+                    $u->is_active ? 'Yes' : 'No',
+                    $u->last_login_at?->toDateTimeString() ?? 'Never',
+                    $u->created_at?->toDateTimeString() ?? '',
+                ]);
+            }
+
+            fclose($handle);
+        }, $fileName, ['Content-Type' => 'text/csv']);
+    }
+
+    public function toggleUserStatus(Request $request, User $user): RedirectResponse
+    {
+        if ($user->id === $request->user()->id) {
+            return back()->with('error', 'You cannot deactivate your own Super Admin account.');
+        }
+
+        $user->update(['is_active' => ! $user->is_active]);
+        AuditLog::record($user->is_active ? 'admin.user_activated' : 'admin.user_deactivated', $request->user()->id, null, $user);
+
+        return back()->with('success', "User \"{$user->name}\" is now " . ($user->is_active ? 'active' : 'inactive') . '.');
     }
 
     public function carriers(Request $request): View
