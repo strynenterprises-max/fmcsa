@@ -1,0 +1,138 @@
+<?php
+
+use App\Http\Controllers\Admin\AdminCompanyController;
+use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AdminOperationsController;
+use App\Http\Controllers\Admin\AdminPlanController;
+use App\Http\Controllers\Admin\AdminProxyController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Auth\VerificationController;
+use App\Http\Controllers\Carrier\CarrierController;
+use App\Http\Controllers\Carrier\CarrierListController;
+use App\Http\Controllers\Carrier\CarrierSearchController;
+use App\Http\Controllers\Carrier\ExportController;
+use App\Http\Controllers\Company\CompanySettingsController;
+use App\Http\Controllers\Company\DashboardController;
+use App\Http\Controllers\Company\SubscriptionController;
+use App\Http\Controllers\Company\TeamController;
+use App\Http\Controllers\PublicController;
+use Illuminate\Support\Facades\Route;
+
+// Public Website
+Route::get('/', [PublicController::class, 'home'])->name('home');
+Route::get('/features', [PublicController::class, 'features'])->name('features');
+Route::get('/pricing', [PublicController::class, 'pricing'])->name('pricing');
+Route::get('/about', [PublicController::class, 'about'])->name('about');
+Route::get('/contact', [PublicController::class, 'contact'])->name('contact');
+Route::get('/terms', [PublicController::class, 'terms'])->name('terms');
+Route::get('/privacy', [PublicController::class, 'privacy'])->name('privacy');
+
+// Authentication
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
+    Route::post('/login', [LoginController::class, 'login']);
+    Route::get('/register', [RegisterController::class, 'showRegistrationForm'])->name('register');
+    Route::post('/register', [RegisterController::class, 'register']);
+});
+
+Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
+
+// Email Verification
+Route::middleware('auth')->group(function () {
+    Route::get('/email/verify', [VerificationController::class, 'notice'])->name('verification.notice');
+    Route::get('/email/verify/{id}/{hash}', [VerificationController::class, 'verify'])->middleware('signed')->name('verification.verify');
+    Route::post('/email/verification-notification', [VerificationController::class, 'resend'])->middleware('throttle:6,1')->name('verification.send');
+});
+
+// Company Workspace
+Route::prefix('app')->name('company.')->middleware(['auth', 'company.access'])->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // Carrier Search
+    Route::middleware('company.permission:search')->group(function () {
+        Route::get('/search', [CarrierSearchController::class, 'index'])->name('search');
+        Route::post('/search', [CarrierSearchController::class, 'search'])->name('search.submit');
+        Route::post('/carriers/{carrier}/refresh', [CarrierSearchController::class, 'refresh'])->name('carriers.refresh');
+        Route::get('/jobs/{job}/status', [CarrierSearchController::class, 'jobStatus'])->name('jobs.status');
+    });
+
+    // Carrier Database & Profiles
+    Route::middleware('company.permission:view')->group(function () {
+        Route::get('/carriers', [CarrierController::class, 'index'])->name('carriers.index');
+        Route::get('/carriers/{carrier}', [CarrierController::class, 'show'])->name('carriers.show');
+    });
+
+    Route::middleware('company.permission:save')->group(function () {
+        Route::post('/carriers/{carrier}/save', [CarrierController::class, 'save'])->name('carriers.save');
+        Route::delete('/carriers/{carrier}', [CarrierController::class, 'destroy'])->name('carriers.destroy');
+        Route::post('/carriers/{carrier}/notes', [CarrierController::class, 'storeNote'])->name('carriers.notes.store');
+        Route::post('/carriers/{carrier}/add-to-list', [CarrierController::class, 'addToList'])->name('carriers.add-to-list');
+    });
+
+    // Custom Lists
+    Route::middleware('company.permission:manage_lists')->group(function () {
+        Route::get('/lists', [CarrierListController::class, 'index'])->name('lists.index');
+        Route::post('/lists', [CarrierListController::class, 'store'])->name('lists.store');
+        Route::get('/lists/{list}', [CarrierListController::class, 'show'])->name('lists.show');
+        Route::delete('/lists/{list}', [CarrierListController::class, 'destroy'])->name('lists.destroy');
+    });
+
+    // Exports
+    Route::middleware('company.permission:export')->group(function () {
+        Route::get('/exports', [ExportController::class, 'index'])->name('exports.index');
+        Route::post('/exports', [ExportController::class, 'store'])->name('exports.store');
+        Route::get('/exports/{export}/download', [ExportController::class, 'download'])->name('exports.download');
+    });
+
+    // Scraping History & User Profile
+    Route::get('/scraping-history', [CompanySettingsController::class, 'scrapingHistory'])->name('scraping-history');
+    Route::get('/profile', [CompanySettingsController::class, 'profile'])->name('profile');
+    Route::put('/profile', [CompanySettingsController::class, 'updateProfile'])->name('profile.update');
+
+    // Company Admin Only
+    Route::middleware('company.permission:company_admin')->group(function () {
+        Route::get('/team', [TeamController::class, 'index'])->name('team.index');
+        Route::post('/team', [TeamController::class, 'store'])->name('team.store');
+        Route::put('/team/{membership}', [TeamController::class, 'update'])->name('team.update');
+        Route::delete('/team/{membership}', [TeamController::class, 'destroy'])->name('team.destroy');
+
+        Route::get('/subscription', [SubscriptionController::class, 'index'])->name('subscription.index');
+        Route::post('/subscription/change-plan', [SubscriptionController::class, 'changePlan'])->name('subscription.change-plan');
+
+        Route::get('/settings', [CompanySettingsController::class, 'settings'])->name('settings');
+        Route::put('/settings', [CompanySettingsController::class, 'updateSettings'])->name('settings.update');
+    });
+});
+
+// Super Admin Dashboard
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'super_admin'])->group(function () {
+    Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+
+    Route::get('/companies', [AdminCompanyController::class, 'index'])->name('companies.index');
+    Route::get('/companies/{company}', [AdminCompanyController::class, 'show'])->name('companies.show');
+    Route::post('/companies/{company}/suspend', [AdminCompanyController::class, 'suspend'])->name('companies.suspend');
+    Route::post('/companies/{company}/activate', [AdminCompanyController::class, 'activate'])->name('companies.activate');
+    Route::put('/companies/{company}/limits', [AdminCompanyController::class, 'updateLimits'])->name('companies.limits');
+    Route::post('/companies/{company}/change-plan', [AdminCompanyController::class, 'changePlan'])->name('companies.change-plan');
+    Route::delete('/companies/{company}', [AdminCompanyController::class, 'destroy'])->name('companies.destroy');
+
+    Route::get('/plans', [AdminPlanController::class, 'index'])->name('plans.index');
+    Route::post('/plans', [AdminPlanController::class, 'store'])->name('plans.store');
+    Route::put('/plans/{plan}', [AdminPlanController::class, 'update'])->name('plans.update');
+
+    Route::get('/proxies', [AdminProxyController::class, 'index'])->name('proxies.index');
+    Route::post('/proxies', [AdminProxyController::class, 'store'])->name('proxies.store');
+    Route::put('/proxies/{proxy}', [AdminProxyController::class, 'update'])->name('proxies.update');
+    Route::post('/proxies/{proxy}/test', [AdminProxyController::class, 'test'])->name('proxies.test');
+    Route::delete('/proxies/{proxy}', [AdminProxyController::class, 'destroy'])->name('proxies.destroy');
+
+    Route::get('/users', [AdminOperationsController::class, 'users'])->name('users.index');
+    Route::get('/carriers', [AdminOperationsController::class, 'carriers'])->name('carriers.index');
+    Route::get('/scraping-jobs', [AdminOperationsController::class, 'scrapingJobs'])->name('scraping-jobs');
+    Route::get('/scraping-logs', [AdminOperationsController::class, 'scrapingLogs'])->name('scraping-logs');
+    Route::get('/subscriptions', [AdminOperationsController::class, 'subscriptions'])->name('subscriptions.index');
+    Route::get('/settings', [AdminOperationsController::class, 'settings'])->name('settings');
+    Route::put('/settings', [AdminOperationsController::class, 'updateSettings'])->name('settings.update');
+    Route::get('/audit-logs', [AdminOperationsController::class, 'auditLogs'])->name('audit-logs');
+});
