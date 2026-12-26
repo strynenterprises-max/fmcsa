@@ -210,11 +210,58 @@ class AdminOperationsController extends Controller
         return view('admin.scraping.jobs', compact('jobs', 'jobStats'));
     }
 
-    public function scrapingLogs(): View
+    public function scrapingLogs(Request $request): View
     {
-        $logs = ScrapingLog::with(['company', 'job'])->latest('created_at')->paginate(40);
+        $query = ScrapingLog::with(['company', 'job']);
 
-        return view('admin.scraping.logs', compact('logs'));
+        if ($q = trim((string) $request->query('q'))) {
+            $query->where(function ($sub) use ($q) {
+                $sub->where('event', 'like', "%{$q}%")
+                    ->orWhere('message', 'like', "%{$q}%")
+                    ->orWhere('scraping_job_id', 'like', "%{$q}%")
+                    ->orWhereHas('company', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+            });
+        }
+
+        if ($level = $request->query('level')) {
+            $query->where('level', $level);
+        }
+
+        $logs = $query->latest('created_at')->paginate(40)->withQueryString();
+
+        $logStats = [
+            'total' => ScrapingLog::count(),
+            'info' => ScrapingLog::where('level', 'info')->count(),
+            'warning' => ScrapingLog::where('level', 'warning')->count(),
+            'error' => ScrapingLog::where('level', 'error')->count(),
+        ];
+
+        return view('admin.scraping.logs', compact('logs', 'logStats'));
+    }
+
+    public function exportScrapingLogs(): StreamedResponse
+    {
+        $fileName = 'saferintel-scraping-logs-' . now()->format('Ymd-His') . '.csv';
+        $logs = ScrapingLog::with(['company', 'job'])->latest('created_at')->limit(1000)->get();
+
+        return response()->streamDownload(function () use ($logs) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['ID', 'Timestamp', 'Company', 'Job ID', 'Level', 'Event', 'Message']);
+
+            foreach ($logs as $log) {
+                fputcsv($handle, [
+                    $log->id,
+                    $log->created_at?->toDateTimeString() ?? '',
+                    $log->company?->name ?? 'System',
+                    $log->scraping_job_id ?? '',
+                    $log->level,
+                    $log->event,
+                    $log->message,
+                ]);
+            }
+
+            fclose($handle);
+        }, $fileName, ['Content-Type' => 'text/csv']);
     }
 
     public function subscriptions(Request $request): View
