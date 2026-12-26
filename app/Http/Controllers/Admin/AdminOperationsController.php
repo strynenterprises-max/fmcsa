@@ -174,11 +174,40 @@ class AdminOperationsController extends Controller
         }, $fileName, ['Content-Type' => 'text/csv']);
     }
 
-    public function scrapingJobs(): View
+    public function scrapingJobs(Request $request): View
     {
-        $jobs = ScrapingJob::with(['company', 'carrier', 'proxy'])->latest()->paginate(30);
+        $query = ScrapingJob::with(['company', 'carrier', 'proxy']);
 
-        return view('admin.scraping.jobs', compact('jobs'));
+        if ($q = trim((string) $request->query('q'))) {
+            $query->where(function ($sub) use ($q) {
+                $sub->where('search_query', 'like', "%{$q}%")
+                    ->orWhere('error_code', 'like', "%{$q}%")
+                    ->orWhereHas('company', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+            });
+        }
+
+        if ($status = $request->query('status')) {
+            if ($status === 'queued') {
+                $query->whereIn('status', ['pending', 'processing']);
+            } else {
+                $query->where('status', $status);
+            }
+        }
+
+        if ($type = $request->query('search_type')) {
+            $query->where('search_type', $type);
+        }
+
+        $jobs = $query->latest()->paginate(30)->withQueryString();
+
+        $jobStats = [
+            'total' => ScrapingJob::count(),
+            'completed' => ScrapingJob::where('status', 'completed')->count(),
+            'queued' => ScrapingJob::whereIn('status', ['pending', 'processing'])->count(),
+            'failed' => ScrapingJob::where('status', 'failed')->count(),
+        ];
+
+        return view('admin.scraping.jobs', compact('jobs', 'jobStats'));
     }
 
     public function scrapingLogs(): View
