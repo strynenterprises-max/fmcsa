@@ -9,7 +9,7 @@
 ])
 
 <div class="col-lg-4 gsap-card">
-    <div class="h-100 bento-card d-flex flex-column {{ $featured ? 'border-2' : '' }}" @if($featured) style="border-color: var(--bg-dark) !important;" @endif>
+    <div class="h-100 bento-card d-flex flex-column">
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h3 class="h5 fw-bold mb-0">{{ $name }}</h3>
             @if ($featured)

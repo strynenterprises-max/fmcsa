@@ -93,6 +93,9 @@
         border-radius: 10px;
         padding: 1.75rem;
         height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
         transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
@@ -203,11 +206,11 @@
         <div class="row g-4 align-items-stretch">
             {{-- Left: Old Way --}}
             <div class="col-lg-6 gsap-card">
-                <div class="comparison-card bg-white border border-hairline">
+                <div class="bento-card">
                     <div>
                         <div class="d-flex align-items-center justify-content-between pb-3 mb-4 border-bottom border-hairline">
                             <div class="d-flex align-items-center gap-2">
-                                <span class="pro-icon-box" style="width: 34px; height: 34px; font-size: 0.85rem;"><i class="fa-solid fa-clock"></i></span>
+                                <span class="pro-icon-box" style="width: 36px; height: 36px; font-size: 0.9rem;"><i class="fa-solid fa-clock"></i></span>
                                 <span class="fw-bold text-ink">Manual SAFER Checks</span>
                             </div>
                             <span class="badge bg-light text-muted-ink border border-hairline">Old Way</span>
@@ -239,36 +242,36 @@
 
             {{-- Right: New Way --}}
             <div class="col-lg-6 gsap-card">
-                <div class="comparison-card bg-dark-editorial text-white border" style="border-color: var(--bg-dark) !important;">
+                <div class="bento-card">
                     <div>
-                        <div class="d-flex align-items-center justify-content-between pb-3 mb-4 border-bottom" style="border-color: rgba(255,255,255,0.14) !important;">
+                        <div class="d-flex align-items-center justify-content-between pb-3 mb-4 border-bottom border-hairline">
                             <div class="d-flex align-items-center gap-2">
-                                <span class="d-inline-flex align-items-center justify-content-center rounded-2" style="width: 34px; height: 34px; background-color: rgba(39, 129, 92, 0.25); color: #6EE7B7; font-size: 0.85rem;"><i class="fa-solid fa-bolt"></i></span>
-                                <span class="fw-bold text-white">SAFERIntel Dispatch Desk</span>
+                                <span class="pro-icon-box" style="width: 36px; height: 36px; font-size: 0.9rem; background-color: #EAF5F0; color: #1F694B;"><i class="fa-solid fa-bolt"></i></span>
+                                <span class="fw-bold text-ink">SAFERIntel Dispatch Desk</span>
                             </div>
-                            <span class="badge" style="background-color: #27815C; color: #FFFFFF;">Organized</span>
+                            <span class="badge" style="background-color: #EAF5F0; color: #1F694B;">Organized</span>
                         </div>
-                        <ul class="list-unstyled d-grid gap-3 mb-4 small" style="color: #E2E8F0;">
+                        <ul class="list-unstyled d-grid gap-3 mb-4 small text-muted-ink">
                             <li class="d-flex align-items-start gap-3">
-                                <i class="fa-solid fa-circle-check mt-1" style="color: #6EE7B7;"></i>
+                                <i class="fa-solid fa-circle-check text-accent mt-1"></i>
                                 <span>Search USDOT or MC numbers and get a clean carrier profile right away</span>
                             </li>
                             <li class="d-flex align-items-start gap-3">
-                                <i class="fa-solid fa-circle-check mt-1" style="color: #6EE7B7;"></i>
+                                <i class="fa-solid fa-circle-check text-accent mt-1"></i>
                                 <span>Save approved carriers to custom lists with notes for your whole team</span>
                             </li>
                             <li class="d-flex align-items-start gap-3">
-                                <i class="fa-solid fa-circle-check mt-1" style="color: #6EE7B7;"></i>
+                                <i class="fa-solid fa-circle-check text-accent mt-1"></i>
                                 <span>Refresh any carrier in one click while keeping old snapshots for reference</span>
                             </li>
                             <li class="d-flex align-items-start gap-3">
-                                <i class="fa-solid fa-circle-check mt-1" style="color: #6EE7B7;"></i>
+                                <i class="fa-solid fa-circle-check text-accent mt-1"></i>
                                 <span>Download clean Excel or CSV carrier sheets whenever your team needs them</span>
                             </li>
                         </ul>
                     </div>
-                    <div class="pt-3 border-top" style="border-color: rgba(255,255,255,0.14) !important;">
-                        <a href="{{ route('register') }}" class="text-white text-decoration-none fw-semibold small">
+                    <div class="pt-3 border-top border-hairline">
+                        <a href="{{ route('register') }}" class="text-accent text-decoration-none fw-semibold small">
                             Set up your dispatch workspace <i class="fa-solid fa-arrow-right ms-1"></i>
                         </a>
                     </div>
@@ -327,13 +330,15 @@
                 ['03', 'Save and Export', 'Keep it in your list or download.', 'Save the carrier for your dispatch team or export a clean Excel file in one click.'],
             ] as [$num, $label, $title, $desc])
                 <div class="col-md-4 gsap-card">
-                    <div class="bento-card" style="border-top: 3px solid var(--bg-dark);">
-                        <div class="d-flex align-items-center justify-content-between mb-4">
-                            <span class="step-badge">{{ $num }}</span>
-                            <span class="small fw-semibold text-accent text-uppercase" style="letter-spacing: 0.06em;">{{ $label }}</span>
+                    <div class="bento-card">
+                        <div>
+                            <div class="d-flex align-items-center justify-content-between mb-4">
+                                <span class="step-badge">{{ $num }}</span>
+                                <span class="small fw-semibold text-accent text-uppercase" style="letter-spacing: 0.06em;">{{ $label }}</span>
+                            </div>
+                            <h3 class="h5 fw-bold mb-2">{{ $title }}</h3>
+                            <p class="text-muted-ink small mb-0">{{ $desc }}</p>
                         </div>
-                        <h3 class="h5 fw-bold mb-2">{{ $title }}</h3>
-                        <p class="text-muted-ink small mb-0">{{ $desc }}</p>
                     </div>
                 </div>
             @endforeach
