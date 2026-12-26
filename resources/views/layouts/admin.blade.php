@@ -180,7 +180,7 @@
 
     <div class="d-flex min-vh-100">
         {{-- Left Sidebar (Exact Design + Enterprise Functionality) --}}
-        <aside class="shadcn-sidebar d-none d-lg-flex flex-column flex-shrink-0 p-3" x-show="sidebarOpen" x-transition>
+        <aside class="shadcn-sidebar d-none flex-column flex-shrink-0 p-3" :class="sidebarOpen ? 'd-lg-flex' : 'd-lg-none'">
             <a href="{{ route('admin.dashboard') }}" class="d-flex align-items-center gap-2 px-1 mb-3 text-decoration-none text-dark">
                 <span class="d-inline-flex align-items-center justify-content-center rounded-2 bg-dark text-white" style="width: 28px; height: 28px;">
                     <i class="fa-solid fa-layer-group fa-xs"></i>
@@ -348,12 +348,14 @@
     </div>
 
     {{-- Command Palette Modal (⌘K) --}}
-    <div x-show="cmdOpen" x-cloak class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-start justify-content-center pt-5 px-3" style="z-index: 1090; background: rgba(9, 9, 11, 0.45);" @click.self="cmdOpen = false">
+    <div x-show="cmdOpen" x-cloak :class="cmdOpen ? 'd-flex' : 'd-none'" class="position-fixed top-0 start-0 w-100 h-100 align-items-start justify-content-center pt-5 px-3" style="z-index: 1090; background: rgba(9, 9, 11, 0.45);" @click.self="cmdOpen = false">
         <div class="shadcn-card w-100 shadow-lg overflow-hidden" style="max-width: 520px; margin-top: 6vh;">
             <div class="d-flex align-items-center gap-2 px-3 py-2 border-bottom" style="border-color: var(--ui-border) !important;">
                 <i class="bi bi-search text-muted-ui"></i>
                 <input type="text" x-ref="cmdInput" x-model="cmdQuery" class="form-control border-0 shadow-none small" placeholder="Jump to any admin module or action...">
-                <span class="shadcn-kbd">ESC</span>
+                <button type="button" class="btn btn-sm p-0 border-0 text-muted-ui" @click="cmdOpen = false" aria-label="Close search">
+                    <span class="shadcn-kbd">ESC</span>
+                </button>
             </div>
             <div class="p-2" style="max-height: 340px; overflow-y: auto;">
                 <template x-for="item in filteredCmd" :key="item.url">
