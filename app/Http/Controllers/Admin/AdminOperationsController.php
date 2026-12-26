@@ -355,10 +355,60 @@ class AdminOperationsController extends Controller
         return back()->with('success', 'Platform settings updated.');
     }
 
-    public function auditLogs(): View
+    public function auditLogs(Request $request): View
     {
-        $logs = AuditLog::with(['user', 'company'])->latest('created_at')->paginate(40);
+        $query = AuditLog::with(['user', 'company']);
 
-        return view('admin.audit-logs.index', compact('logs'));
+        if ($q = trim((string) $request->query('q'))) {
+            $query->where(function ($sub) use ($q) {
+                $sub->where('action', 'like', "%{$q}%")
+                    ->orWhere('ip_address', 'like', "%{$q}%")
+                    ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%"))
+                    ->orWhereHas('company', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+            });
+        }
+
+        if ($scope = $request->query('scope')) {
+            if ($scope === 'admin') {
+                $query->where('action', 'like', 'admin.%');
+            } elseif ($scope === 'tenant') {
+                $query->where('action', 'not like', 'admin.%');
+            }
+        }
+
+        $logs = $query->latest('created_at')->paginate(40)->withQueryString();
+
+        $auditStats = [
+            'total' => AuditLog::count(),
+            'admin_actions' => AuditLog::where('action', 'like', 'admin.%')->count(),
+            'today' => AuditLog::where('created_at', '>=', now()->startOfDay())->count(),
+            'unique_actors' => AuditLog::whereNotNull('user_id')->distinct('user_id')->count('user_id'),
+        ];
+
+        return view('admin.audit-logs.index', compact('logs', 'auditStats'));
+    }
+
+    public function exportAuditLogs(): StreamedResponse
+    {
+        $fileName = 'saferintel-audit-logs-' . now()->format('Ymd-His') . '.csv';
+        $logs = AuditLog::with(['user', 'company'])->latest('created_at')->limit(1000)->get();
+
+        return response()->streamDownload(function () use ($logs) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['ID', 'Timestamp', 'User', 'Company', 'Action', 'IP Address']);
+
+            foreach ($logs as $log) {
+                fputcsv($handle, [
+                    $log->id,
+                    $log->created_at?->toDateTimeString() ?? '',
+                    $log->user?->email ?? 'System',
+                    $log->company?->name ?? 'Platform',
+                    $log->action,
+                    $log->ip_address ?? '',
+                ]);
+            }
+
+            fclose($handle);
+        }, $fileName, ['Content-Type' => 'text/csv']);
     }
 }

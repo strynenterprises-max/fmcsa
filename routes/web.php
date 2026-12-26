@@ -142,4 +142,5 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'super_admin'])->gro
     Route::get('/settings', [AdminOperationsController::class, 'settings'])->name('settings');
     Route::put('/settings', [AdminOperationsController::class, 'updateSettings'])->name('settings.update');
     Route::get('/audit-logs', [AdminOperationsController::class, 'auditLogs'])->name('audit-logs');
+    Route::get('/audit-logs/export', [AdminOperationsController::class, 'exportAuditLogs'])->name('audit-logs.export');
 });
