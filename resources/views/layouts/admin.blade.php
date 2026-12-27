@@ -36,10 +36,74 @@
         }
 
         .shadcn-sidebar {
-            width: 252px;
+            width: 256px;
             min-height: 100vh;
             background-color: var(--ui-sidebar);
             border-right: 1px solid var(--ui-border);
+            transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), padding 0.2s ease;
+        }
+
+        .shadcn-sidebar.is-collapsed {
+            width: 68px;
+            padding-left: 0.55rem !important;
+            padding-right: 0.55rem !important;
+        }
+
+        .rail-icon-link {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 42px;
+            height: 38px;
+            margin: 0 auto 4px;
+            border-radius: 8px;
+            color: var(--ui-text-muted);
+            text-decoration: none;
+            transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+        }
+
+        .rail-icon-link:hover {
+            background-color: #E7ECEF;
+            color: var(--ui-primary);
+            transform: translateY(-1px);
+        }
+
+        .rail-icon-link.active {
+            background-color: #FFFFFF;
+            color: var(--ui-primary);
+            border: 1px solid var(--ui-border);
+            box-shadow: 0 1px 2px rgba(23, 37, 54, 0.05);
+        }
+
+        .logout-btn-anim {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.55rem;
+            width: 100%;
+            padding: 0.52rem 0.75rem;
+            border-radius: 8px;
+            border: 1px solid var(--ui-border);
+            background-color: #FFFFFF;
+            color: var(--ui-text);
+            font-size: 0.82rem;
+            font-weight: 500;
+            transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+        }
+
+        .logout-btn-anim .logout-icon {
+            display: inline-block;
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .logout-btn-anim:hover {
+            background-color: #FEF2F2;
+            border-color: #FECACA;
+            color: #DC2626;
+        }
+
+        .logout-btn-anim:hover .logout-icon {
+            transform: translateX(3px);
         }
 
         .shadcn-search {
@@ -170,7 +234,11 @@
     </style>
 </head>
 <body x-data="{
-    sidebarOpen: true,
+    sidebarOpen: localStorage.getItem('carriernex_admin_sidebar') !== 'false',
+    toggleSidebar() {
+        this.sidebarOpen = !this.sidebarOpen;
+        localStorage.setItem('carriernex_admin_sidebar', this.sidebarOpen ? 'true' : 'false');
+    },
     mobileNav: false,
     cmdOpen: false,
     cmdQuery: '',
@@ -212,24 +280,29 @@
     @endphp
 
     <div class="d-flex min-vh-100">
-        {{-- Left Sidebar (Exact Design + Brand Theme) --}}
-        <aside class="shadcn-sidebar d-none flex-column flex-shrink-0 p-3" :class="sidebarOpen ? 'd-lg-flex' : 'd-lg-none'">
-            <a href="{{ route('admin.dashboard') }}" class="d-flex align-items-center gap-2 px-1 mb-3 text-decoration-none">
-                <span class="d-inline-flex align-items-center justify-content-center rounded-2 text-white" style="width: 30px; height: 30px; background-color: var(--ui-primary);">
+        {{-- Left Collapsible Sidebar (Expanded Full View + Collapsed Icon Rail) --}}
+        <aside class="shadcn-sidebar d-none d-lg-flex flex-column flex-shrink-0 p-3" :class="!sidebarOpen && 'is-collapsed'">
+            <a href="{{ route('admin.dashboard') }}" class="d-flex align-items-center gap-2 px-1 mb-3 text-decoration-none" :class="!sidebarOpen && 'justify-content-center px-0'">
+                <span class="d-inline-flex align-items-center justify-content-center rounded-2 text-white flex-shrink-0" style="width: 30px; height: 30px; background-color: var(--ui-primary);">
                     <i class="fa-solid fa-truck-fast fa-xs" style="color: #6EE7B7;"></i>
                 </span>
-                <span class="fw-bold fs-6 text-navy" style="letter-spacing: -0.02em;">CARRIER<span class="text-accent">NEX</span></span>
+                <span x-show="sidebarOpen" class="fw-bold fs-6 text-navy text-nowrap" style="letter-spacing: -0.02em;">CARRIER<span class="text-accent">NEX</span></span>
             </a>
 
-            <button type="button" class="shadcn-search d-flex align-items-center justify-content-between mb-2 w-100 text-start" @click="cmdOpen = true; $nextTick(() => $refs.cmdInput?.focus())">
+            <button type="button"
+                    class="shadcn-search d-flex align-items-center mb-2 w-100 text-start"
+                    :class="sidebarOpen ? 'justify-content-between' : 'justify-content-center px-0'"
+                    title="Quick Search (⌘K)"
+                    @click="cmdOpen = true; $nextTick(() => $refs.cmdInput?.focus())">
                 <span class="d-flex align-items-center gap-2">
                     <i class="bi bi-search"></i>
-                    <span>Search...</span>
+                    <span x-show="sidebarOpen">Search...</span>
                 </span>
-                <span class="shadcn-kbd">⌘K</span>
+                <span x-show="sidebarOpen" class="shadcn-kbd">⌘K</span>
             </button>
 
-            <nav class="flex-grow-1 overflow-auto">
+            {{-- Expanded Navigation --}}
+            <nav x-show="sidebarOpen" class="flex-grow-1 overflow-auto">
                 {{-- OVERVIEW --}}
                 <div x-data="{ open: true }">
                     <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
@@ -301,28 +374,37 @@
                 </div>
             </nav>
 
-            {{-- Professional Super Admin Profile Card --}}
-            <div class="shadcn-card p-3 mt-3">
-                <div class="d-flex align-items-center gap-2 mb-2">
-                    <div class="position-relative flex-shrink-0">
-                        <span class="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-semibold" style="width: 34px; height: 34px; font-size: 0.74rem; background-color: var(--ui-primary);">
-                            {{ $initials }}
-                        </span>
-                        <span class="position-absolute bottom-0 end-0 rounded-circle border border-white" style="width: 9px; height: 9px; background-color: var(--ui-accent);"></span>
-                    </div>
-                    <div class="min-w-0 flex-grow-1">
-                        <div class="fw-semibold small text-navy text-truncate">{{ $adminUser->name }}</div>
-                        <div class="text-muted-ui text-truncate" style="font-size: 0.7rem;">{{ $adminUser->email }}</div>
-                    </div>
-                </div>
-                <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom" style="border-color: var(--ui-border) !important;">
-                    <span class="badge rounded-1 fw-semibold" style="background: var(--ui-accent-soft); color: var(--ui-accent); font-size: 0.68rem;">Super Admin</span>
-                    <a href="{{ route('admin.audit-logs') }}" class="text-muted-ui text-decoration-none" style="font-size: 0.72rem;">Audit Logs</a>
-                </div>
+            {{-- Collapsed Icon-Only Navigation Rail --}}
+            <nav x-show="!sidebarOpen" x-cloak class="flex-grow-1 overflow-auto pt-1">
+                <a class="rail-icon-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}" title="Dashboard"><i class="bi bi-grid"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.analytics') ? 'active' : '' }}" href="{{ route('admin.analytics') }}" title="Analytics & Reports"><i class="bi bi-bar-chart-line"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.companies.*') ? 'active' : '' }}" href="{{ route('admin.companies.index') }}" title="Companies"><i class="bi bi-buildings"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}" href="{{ route('admin.users.index') }}" title="Users"><i class="bi bi-people"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.roles') ? 'active' : '' }}" href="{{ route('admin.roles') }}" title="Roles & Permissions"><i class="bi bi-person-badge"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.carriers.*') ? 'active' : '' }}" href="{{ route('admin.carriers.index') }}" title="Carrier Database"><i class="bi bi-truck"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.scraping-jobs') ? 'active' : '' }}" href="{{ route('admin.scraping-jobs') }}" title="Data Collection Jobs"><i class="bi bi-cpu"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.scraping-logs') ? 'active' : '' }}" href="{{ route('admin.scraping-logs') }}" title="Collection Logs"><i class="bi bi-journal-text"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.data-refresh') ? 'active' : '' }}" href="{{ route('admin.data-refresh') }}" title="Data Refresh Management"><i class="bi bi-arrow-clockwise"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.proxies.*') ? 'active' : '' }}" href="{{ route('admin.proxies.index') }}" title="Proxy Management"><i class="bi bi-hdd-network"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.billing.index') || request()->routeIs('admin.billing.companies.*') ? 'active' : '' }}" href="{{ route('admin.billing.index') }}" title="Billing Overview"><i class="bi bi-cash-stack"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.billing.usage.*') ? 'active' : '' }}" href="{{ route('admin.billing.usage.index') }}" title="Usage Records"><i class="bi bi-list-check"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.billing.invoices.*') ? 'active' : '' }}" href="{{ route('admin.billing.invoices.index') }}" title="Invoices"><i class="bi bi-receipt"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.billing.payments.*') ? 'active' : '' }}" href="{{ route('admin.billing.payments.index') }}" title="Payments"><i class="bi bi-credit-card"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.billing.settings.*') ? 'active' : '' }}" href="{{ route('admin.billing.settings.index') }}" title="Pricing Configuration"><i class="bi bi-sliders"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.monitoring') ? 'active' : '' }}" href="{{ route('admin.monitoring') }}" title="System Monitoring"><i class="bi bi-activity"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.notifications') ? 'active' : '' }}" href="{{ route('admin.notifications') }}" title="Notifications"><i class="bi bi-bell"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.support-tickets.*') ? 'active' : '' }}" href="{{ route('admin.support-tickets.index') }}" title="Support Tickets"><i class="bi bi-life-preserver"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.audit-logs') ? 'active' : '' }}" href="{{ route('admin.audit-logs') }}" title="Audit Logs"><i class="bi bi-shield-check"></i></a>
+                <a class="rail-icon-link {{ request()->routeIs('admin.settings') ? 'active' : '' }}" href="{{ route('admin.settings') }}" title="Platform Settings"><i class="bi bi-gear"></i></a>
+            </nav>
+
+            {{-- Compact Animated Logout Bar (No Footer Card) --}}
+            <div class="pt-3 mt-2 border-top" style="border-color: var(--ui-border) !important;">
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button type="submit" class="btn shadcn-btn-dark w-100 btn-sm">
-                        <i class="bi bi-box-arrow-right me-1"></i>Sign Out
+                    <button type="submit" class="logout-btn-anim" :class="!sidebarOpen && 'px-0'" title="Sign Out">
+                        <i class="bi bi-box-arrow-right logout-icon"></i>
+                        <span x-show="sidebarOpen">Sign Out</span>
                     </button>
                 </form>
             </div>
@@ -386,7 +468,7 @@
                     <button type="button" class="btn shadcn-btn-outline btn-sm d-lg-none" @click="mobileNav = true" aria-label="Open navigation">
                         <i class="bi bi-list"></i>
                     </button>
-                    <button type="button" class="btn btn-sm p-0 border-0 text-muted-ui d-none d-lg-inline-flex align-items-center" @click="sidebarOpen = !sidebarOpen" title="Toggle sidebar">
+                    <button type="button" class="btn btn-sm p-0 border-0 text-muted-ui d-none d-lg-inline-flex align-items-center" @click="toggleSidebar()" title="Toggle sidebar">
                         <i class="bi bi-layout-sidebar"></i>
                     </button>
                     <span class="small fw-semibold text-navy d-none d-sm-inline">@yield('page_title', 'Super Admin')</span>
