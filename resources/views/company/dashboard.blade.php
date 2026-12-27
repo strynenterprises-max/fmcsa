@@ -4,186 +4,354 @@
 @section('content')
 @php
     $searchLimit = max(1, $company->effectiveMonthlySearchLimit());
-    $searchPct = min(100, round(($usage->searches_count / $searchLimit) * 100));
+    $searchRemaining = max(0, $searchLimit - $usage->searches_count);
     $savedLimit = max(1, $company->effectiveMaxSavedCarriers());
-    $savedPct = min(100, round(($savedCarriersCount / $savedLimit) * 100));
+    $totalScrapes = max(1, $jobStats['completed'] + $jobStats['failed']);
+    $successRate = round(($jobStats['completed'] / $totalScrapes) * 100, 1);
 @endphp
 
-{{-- Executive KPI Strip --}}
-<div class="row g-3 mb-4">
-    <div class="col-md-6 col-xl-3">
-        <div class="enterprise-card p-3 h-100 d-flex flex-column justify-content-between">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="text-slate fw-semibold" style="font-size: 0.72rem;">MONTHLY SEARCHES</span>
-                <span class="d-inline-flex align-items-center justify-content-center rounded-2" style="width: 30px; height: 30px; background: #EEF2F6; color: var(--color-primary);">
-                    <i class="fa-solid fa-magnifying-glass fa-xs"></i>
-                </span>
+{{-- Page Title & Action Strip --}}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h5 fw-bold text-navy mb-1">Workspace Overview</h1>
+        <p class="text-muted-ui small mb-0">{{ $company->name }} &middot; {{ $subscription?->plan?->name ?? 'No Plan' }} ({{ ucfirst($subscription?->status ?? 'inactive') }})</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <a href="{{ route('company.exports.index') }}" class="shadcn-btn-outline text-decoration-none d-inline-flex align-items-center gap-2">
+            <i class="bi bi-file-earmark-excel"></i>
+            <span>Exports</span>
+        </a>
+        <a href="{{ route('company.search') }}" class="btn shadcn-btn-dark d-inline-flex align-items-center gap-2">
+            <i class="bi bi-search"></i>
+            <span>Search Carrier</span>
+        </a>
+    </div>
+</div>
+
+{{-- Row 1: Search Activity Chart + 2x2 KPI Cards --}}
+<div class="row g-3 mb-3">
+    <div class="col-lg-6">
+        <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between"
+             x-data="{
+                period: 'daily',
+                series: @js($chartSeries),
+                hovered: null,
+                get activeData() { return this.series[this.period] || []; },
+                get maxTotal() {
+                    return Math.max(...this.activeData.map(d => d.total), 1);
+                }
+             }">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <div class="fw-semibold text-navy">Search &amp; Collection Activity</div>
+                    <div class="text-muted-ui small" x-text="period === 'daily' ? 'Last 14 days' : (period === 'weekly' ? 'Last 8 weeks' : 'Last 6 months')"></div>
+                </div>
+                <div class="btn-group btn-group-sm" style="background: var(--ui-muted); padding: 2px; border-radius: 7px;">
+                    <button type="button" class="btn btn-sm border-0 rounded-2 px-2 py-1" :class="period === 'daily' ? 'bg-white shadow-sm fw-semibold text-navy' : 'text-muted-ui'" @click="period = 'daily'" style="font-size: 0.75rem;">Daily</button>
+                    <button type="button" class="btn btn-sm border-0 rounded-2 px-2 py-1" :class="period === 'weekly' ? 'bg-white shadow-sm fw-semibold text-navy' : 'text-muted-ui'" @click="period = 'weekly'" style="font-size: 0.75rem;">Weekly</button>
+                    <button type="button" class="btn btn-sm border-0 rounded-2 px-2 py-1" :class="period === 'monthly' ? 'bg-white shadow-sm fw-semibold text-navy' : 'text-muted-ui'" @click="period = 'monthly'" style="font-size: 0.75rem;">Monthly</button>
+                </div>
             </div>
-            <div class="fs-4 fw-bold text-navy tabular-nums mb-2">
-                {{ $usage->searches_count }} <span class="fs-6 text-slate fw-normal">/ {{ $company->effectiveMonthlySearchLimit() }}</span>
+
+            <div class="d-flex justify-content-between align-items-end mb-3">
+                <div class="d-flex gap-4">
+                    <div>
+                        <div class="small text-muted-ui d-flex align-items-center gap-1">
+                            <span class="d-inline-block rounded-circle" style="width: 7px; height: 7px; background: var(--ui-primary);"></span>
+                            <span>Successful</span>
+                        </div>
+                        <div class="fs-5 fw-bold text-navy tabular-nums">{{ number_format($jobStats['completed']) }}</div>
+                    </div>
+                    <div>
+                        <div class="small text-muted-ui d-flex align-items-center gap-1">
+                            <span class="d-inline-block rounded-circle" style="width: 7px; height: 7px; background: var(--ui-accent);"></span>
+                            <span>Total Lookups</span>
+                        </div>
+                        <div class="fs-5 fw-bold text-muted-ui tabular-nums">{{ number_format($jobStats['total']) }}</div>
+                    </div>
+                </div>
+                <div x-show="hovered" x-cloak class="small px-2 py-1 rounded-2 border bg-light tabular-nums" style="font-size: 0.74rem;">
+                    <strong x-text="hovered?.label"></strong>: <span x-text="hovered?.success"></span> ok / <span x-text="hovered?.total"></span> total
+                </div>
             </div>
+
             <div>
-                <div class="progress mb-1" style="height: 5px; background: #EEF2F6;">
-                    <div class="progress-bar" style="width: {{ $searchPct }}%; background-color: var(--color-primary);"></div>
+                <div class="d-flex align-items-end justify-content-between gap-2" style="height: 112px;">
+                    <template x-for="(item, idx) in activeData" :key="idx">
+                        <div class="d-flex flex-column align-items-center flex-grow-1"
+                             style="height: 100%; justify-content: flex-end; cursor: pointer;"
+                             @mouseenter="hovered = item"
+                             @mouseleave="hovered = null">
+                            <div :style="'width: 10px; background: #CBD5E1; border-radius: 3px 3px 0 0; height: ' + Math.max(4, Math.round(((item.total - item.success) / maxTotal) * 96)) + 'px'"></div>
+                            <div :style="'width: 10px; background: #172536; border-radius: 0 0 2px 2px; height: ' + Math.max(4, Math.round((item.success / maxTotal) * 96)) + 'px'"></div>
+                        </div>
+                    </template>
                 </div>
-                <div class="text-slate tabular-nums" style="font-size: 0.72rem;">
-                    {{ max(0, $company->effectiveMonthlySearchLimit() - $usage->searches_count) }} credits remaining this cycle
+                <div class="d-flex justify-content-between text-muted-ui mt-2 tabular-nums" style="font-size: 0.68rem;">
+                    <span x-text="activeData[0]?.label ?? ''"></span>
+                    <span x-text="activeData[Math.floor(activeData.length / 2)]?.label ?? ''"></span>
+                    <span x-text="activeData[activeData.length - 1]?.label ?? ''"></span>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="col-md-6 col-xl-3">
-        <div class="enterprise-card p-3 h-100 d-flex flex-column justify-content-between">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="text-slate fw-semibold" style="font-size: 0.72rem;">SAVED CARRIERS</span>
-                <span class="d-inline-flex align-items-center justify-content-center rounded-2" style="width: 30px; height: 30px; background: #E8F5EF; color: var(--color-accent);">
-                    <i class="fa-solid fa-database fa-xs"></i>
-                </span>
+    {{-- 2x2 KPI Grid --}}
+    <div class="col-lg-6">
+        <div class="row g-3 h-100">
+            <div class="col-sm-6">
+                <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+                    <div class="d-flex justify-content-between align-items-center text-muted-ui small">
+                        <span>Monthly Searches</span>
+                        <i class="bi bi-search"></i>
+                    </div>
+                    <div class="fs-3 fw-bold text-navy tabular-nums my-2">{{ $usage->searches_count }} <span class="fs-6 text-muted-ui fw-normal">/ {{ $searchLimit }}</span></div>
+                    <div class="d-flex justify-content-between align-items-center" style="font-size: 0.76rem;">
+                        <span class="text-accent fw-medium tabular-nums">{{ $searchRemaining }} credits left</span>
+                        <a href="{{ route('company.search') }}" class="text-muted-ui text-decoration-none">New search &#8599;</a>
+                    </div>
+                </div>
             </div>
-            <div class="fs-4 fw-bold text-navy tabular-nums mb-2">
-                {{ $savedCarriersCount }} <span class="fs-6 text-slate fw-normal">/ {{ $company->effectiveMaxSavedCarriers() }}</span>
+
+            <div class="col-sm-6">
+                <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+                    <div class="d-flex justify-content-between align-items-center text-muted-ui small">
+                        <span>Saved Carriers</span>
+                        <i class="bi bi-database"></i>
+                    </div>
+                    <div class="fs-3 fw-bold text-navy tabular-nums my-2">{{ $savedCarriersCount }} <span class="fs-6 text-muted-ui fw-normal">/ {{ $savedLimit }}</span></div>
+                    <div class="d-flex justify-content-between align-items-center" style="font-size: 0.76rem;">
+                        <span class="text-accent fw-medium">&#9650; {{ $listsCount }} lists</span>
+                        <a href="{{ route('company.carriers.index') }}" class="text-muted-ui text-decoration-none">View database &#8599;</a>
+                    </div>
+                </div>
             </div>
+
+            <div class="col-sm-6">
+                <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+                    <div class="d-flex justify-content-between align-items-center text-muted-ui small">
+                        <span>Completed Exports</span>
+                        <i class="bi bi-file-earmark-excel"></i>
+                    </div>
+                    <div class="fs-3 fw-bold text-navy tabular-nums my-2">{{ number_format($exportsCount) }}</div>
+                    <div class="d-flex justify-content-between align-items-center" style="font-size: 0.76rem;">
+                        <span class="text-muted-ui">XLSX &amp; CSV reports</span>
+                        <a href="{{ route('company.exports.index') }}" class="text-muted-ui text-decoration-none">View exports &#8599;</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-sm-6">
+                <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+                    <div class="d-flex justify-content-between align-items-center text-muted-ui small">
+                        <span>Success Rate</span>
+                        <i class="bi bi-shield-check"></i>
+                    </div>
+                    <div class="fs-3 fw-bold text-navy tabular-nums my-2">{{ $successRate }}%</div>
+                    <div class="d-flex justify-content-between align-items-center" style="font-size: 0.76rem;">
+                        <span class="text-accent fw-medium">{{ $teamCount }} / {{ $company->effectiveMaxUsers() }} users</span>
+                        <a href="{{ route('company.scraping-history') }}" class="text-muted-ui text-decoration-none">View logs &#8599;</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Row 2: Quick SAFER Lookup + Workspace Quota & Plan Card --}}
+<div class="row g-3 mb-3">
+    <div class="col-lg-5">
+        <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between" x-data="{ type: 'usdot' }">
             <div>
-                <div class="progress mb-1" style="height: 5px; background: #EEF2F6;">
-                    <div class="progress-bar" style="width: {{ $savedPct }}%; background-color: var(--color-accent);"></div>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-semibold text-navy">Quick SAFER Lookup</span>
+                    <span class="badge rounded-1" style="background: var(--ui-accent-soft); color: var(--ui-accent); font-size: 0.7rem;">Live</span>
                 </div>
-                <div class="text-slate" style="font-size: 0.72rem;">
-                    Isolated company carrier database
-                </div>
+                <p class="text-muted-ui small mb-3">Enter a USDOT or MC/MX number to retrieve a Company Snapshot immediately.</p>
             </div>
+
+            <form method="POST" action="{{ route('company.search.submit') }}" class="d-grid gap-2">
+                @csrf
+                <div class="btn-group btn-group-sm w-100">
+                    <input type="radio" class="btn-check" name="search_type" id="q_usdot" value="usdot" x-model="type">
+                    <label class="btn shadcn-btn-outline" :class="type === 'usdot' && 'fw-semibold bg-light'" for="q_usdot">USDOT Number</label>
+                    <input type="radio" class="btn-check" name="search_type" id="q_mcmx" value="mc_mx" x-model="type">
+                    <label class="btn shadcn-btn-outline" :class="type === 'mc_mx' && 'fw-semibold bg-light'" for="q_mcmx">MC / MX Number</label>
+                </div>
+                <input type="text" name="search_query" class="form-control form-control-sm tabular-nums" style="border-color: var(--ui-border);" :placeholder="type === 'usdot' ? 'e.g. 2519560' : 'e.g. MC-874542'" required>
+                <button type="submit" class="btn shadcn-btn-dark btn-sm w-100">
+                    <i class="bi bi-search me-1"></i>Retrieve Carrier Snapshot
+                </button>
+            </form>
         </div>
     </div>
 
-    <div class="col-md-6 col-xl-3">
-        <div class="enterprise-card p-3 h-100 d-flex flex-column justify-content-between">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="text-slate fw-semibold" style="font-size: 0.72rem;">CUSTOM LISTS</span>
-                <span class="d-inline-flex align-items-center justify-content-center rounded-2" style="width: 30px; height: 30px; background: #EEF2F6; color: var(--color-primary);">
-                    <i class="fa-solid fa-folder-open fa-xs"></i>
-                </span>
-            </div>
-            <div class="fs-4 fw-bold text-navy tabular-nums mb-2">{{ $listsCount }}</div>
-            <div class="d-flex justify-content-between align-items-center" style="font-size: 0.72rem;">
-                <span class="text-slate">Organized carrier groups</span>
-                <a href="{{ route('company.lists.index') }}" class="text-navy fw-semibold text-decoration-none">Manage &rarr;</a>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-6 col-xl-3">
-        <div class="enterprise-card p-3 h-100 d-flex flex-column justify-content-between">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="text-slate fw-semibold" style="font-size: 0.72rem;">SUBSCRIPTION</span>
-                <span class="d-inline-flex align-items-center justify-content-center rounded-2" style="width: 30px; height: 30px; background: #EEF2F6; color: var(--color-primary);">
-                    <i class="fa-solid fa-credit-card fa-xs"></i>
-                </span>
-            </div>
-            <div class="d-flex align-items-center gap-2 mb-2">
-                <span class="fs-5 fw-bold text-navy">{{ $subscription?->plan?->name ?? 'None' }}</span>
-                <span class="badge rounded-1" style="background: #E8F5EF; color: #1B6B49;">{{ ucfirst($subscription?->status ?? 'inactive') }}</span>
-            </div>
-            <div class="text-slate" style="font-size: 0.72rem;">
-                @if ($subscription?->trial_ends_at)
-                    Trial ends {{ $subscription->trial_ends_at->format('M d, Y') }}
-                @elseif ($subscription?->ends_at)
-                    Renews {{ $subscription->ends_at->format('M d, Y') }}
-                @else
-                    Manage billing &amp; limits
+    <div class="col-lg-7">
+        <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <div class="fw-semibold text-navy">Workspace Capacity &amp; Plan</div>
+                    <div class="text-muted-ui small">Current billing cycle usage and concurrency limits</div>
+                </div>
+                @if (auth()->user()->isCompanyAdmin($company))
+                    <a href="{{ route('company.subscription.index') }}" class="shadcn-btn-outline text-decoration-none">Manage Plan</a>
                 @endif
             </div>
+
+            <div class="rounded-3 p-3" style="background: var(--ui-muted); border: 1px solid var(--ui-border);">
+                <div class="row g-3">
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white rounded-2 p-3 border h-100" style="border-color: var(--ui-border) !important;">
+                            <div class="text-muted-ui small">Plan</div>
+                            <div class="fw-bold text-navy mt-1">{{ $subscription?->plan?->name ?? 'None' }}</div>
+                            <div class="text-accent" style="font-size: 0.72rem;">{{ ucfirst($subscription?->status ?? 'inactive') }}</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white rounded-2 p-3 border h-100" style="border-color: var(--ui-border) !important;">
+                            <div class="text-muted-ui small">Refreshes</div>
+                            <div class="fs-5 fw-bold text-navy tabular-nums">{{ $usage->refreshes_count }}</div>
+                            <div class="text-muted-ui" style="font-size: 0.72rem;">This month</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white rounded-2 p-3 border h-100" style="border-color: var(--ui-border) !important;">
+                            <div class="text-muted-ui small">Concurrency</div>
+                            <div class="fs-5 fw-bold text-navy tabular-nums">{{ $company->effectiveMaxConcurrentJobs() }}</div>
+                            <div class="text-muted-ui" style="font-size: 0.72rem;">Parallel jobs</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white rounded-2 p-3 border h-100" style="border-color: var(--ui-border) !important;">
+                            <div class="text-muted-ui small">Bulk Export</div>
+                            <div class="fw-bold text-navy mt-1">{{ $subscription?->plan?->bulk_export_allowed ? 'Enabled' : 'Single Only' }}</div>
+                            <div class="text-muted-ui" style="font-size: 0.72rem;">XLSX &amp; CSV</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 
-{{-- Quick Carrier Lookup Bar --}}
-<div class="enterprise-card p-3 mb-4" x-data="{ type: 'usdot' }">
-    <form method="POST" action="{{ route('company.search.submit') }}" class="row g-2 align-items-center">
-        @csrf
-        <div class="col-lg-3">
-            <div class="fw-semibold text-navy small"><i class="fa-solid fa-bolt text-accent me-1"></i>Quick SAFER Lookup</div>
-            <div class="text-slate" style="font-size: 0.75rem;">Retrieve live Company Snapshot</div>
-        </div>
-        <div class="col-sm-4 col-lg-2">
-            <select name="search_type" class="form-select form-select-sm" x-model="type">
-                <option value="usdot">USDOT Number</option>
-                <option value="mc_mx">MC / MX Number</option>
-            </select>
-        </div>
-        <div class="col-sm-5 col-lg-5">
-            <input type="text" name="search_query" class="form-control form-control-sm tabular-nums" :placeholder="type === 'usdot' ? 'Enter USDOT (e.g. 2519560)' : 'Enter MC/MX (e.g. MC-874542)'" required>
-        </div>
-        <div class="col-sm-3 col-lg-2">
-            <button type="submit" class="btn btn-navy btn-sm w-100">
-                <i class="fa-solid fa-magnifying-glass me-1"></i>Lookup
-            </button>
-        </div>
-    </form>
-</div>
-
-{{-- Two-Column Operational Tables --}}
-<div class="row g-4">
-    <div class="col-lg-6">
-        <div class="enterprise-card h-100 overflow-hidden">
-            <div class="bg-white px-3 py-3 border-bottom d-flex justify-content-between align-items-center" style="border-color: var(--color-border) !important;">
-                <span class="fw-bold text-navy small text-uppercase">Recent Saved Carriers</span>
-                <a href="{{ route('company.carriers.index') }}" class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size: 0.75rem;">View Database</a>
+{{-- Row 3: Recent Saved Carriers + Track Company Scraping Jobs --}}
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <div class="fw-semibold text-navy">Recent Saved Carriers</div>
+                    <div class="text-muted-ui small">Latest carriers in your database</div>
+                </div>
+                <a href="{{ route('company.carriers.index') }}" class="shadcn-btn-outline text-decoration-none py-1 px-2"><i class="bi bi-chevron-right"></i></a>
             </div>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0 small">
-                    <thead style="background: var(--color-surface); color: var(--color-secondary);">
-                        <tr><th class="ps-3 fw-medium">Carrier</th><th class="fw-medium">USDOT</th><th class="fw-medium">Status</th><th class="pe-3 text-end fw-medium">Units</th></tr>
-                    </thead>
-                    <tbody class="tabular-nums">
-                        @forelse ($recentCarriers as $carrier)
-                            <tr>
-                                <td class="ps-3">
-                                    <a href="{{ route('company.carriers.show', $carrier) }}" class="text-navy text-decoration-none fw-semibold">{{ $carrier->legal_name ?? 'Unavailable' }}</a>
-                                </td>
-                                <td class="text-slate">{{ $carrier->usdot_number ?? 'N/A' }}</td>
-                                <td><span class="badge bg-secondary-subtle text-secondary-emphasis">{{ $carrier->usdot_status ?? 'Unavailable' }}</span></td>
-                                <td class="pe-3 text-end fw-medium">{{ $carrier->power_units ?? 'N/A' }}</td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="4" class="text-center text-slate py-4">No saved carriers yet. Use Quick SAFER Lookup above.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
+
+            <div class="d-grid gap-3">
+                @forelse ($recentCarriers as $carrier)
+                    @php
+                        $initials = collect(explode(' ', trim((string) ($carrier->legal_name ?: 'CR'))))->map(fn ($w) => strtoupper(substr($w, 0, 1)))->take(2)->implode('');
+                    @endphp
+                    <a href="{{ route('company.carriers.show', $carrier) }}" class="d-flex align-items-center justify-content-between text-decoration-none text-dark p-1 rounded-2">
+                        <div class="d-flex align-items-center gap-2 min-w-0">
+                            <span class="d-inline-flex align-items-center justify-content-center rounded-2 border fw-semibold flex-shrink-0 text-navy" style="width: 34px; height: 34px; background: var(--ui-muted); border-color: var(--ui-border) !important; font-size: 0.74rem;">
+                                {{ $initials }}
+                            </span>
+                            <div class="text-truncate">
+                                <span class="fw-medium small d-block text-truncate text-navy">{{ $carrier->legal_name ?? 'Unavailable' }}</span>
+                                <span class="text-muted-ui tabular-nums" style="font-size: 0.72rem;">USDOT {{ $carrier->usdot_number ?? 'N/A' }}</span>
+                            </div>
+                        </div>
+                        <span class="small text-muted-ui flex-shrink-0 tabular-nums">{{ $carrier->power_units ?? '—' }} units</span>
+                    </a>
+                @empty
+                    <div class="text-muted-ui small py-4 text-center">No saved carriers yet.</div>
+                @endforelse
             </div>
         </div>
     </div>
 
-    <div class="col-lg-6">
-        <div class="enterprise-card h-100 overflow-hidden">
-            <div class="bg-white px-3 py-3 border-bottom d-flex justify-content-between align-items-center" style="border-color: var(--color-border) !important;">
-                <span class="fw-bold text-navy small text-uppercase">Recent Scraping Activity</span>
-                <a href="{{ route('company.scraping-history') }}" class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size: 0.75rem;">Full History</a>
+    <div class="col-lg-8">
+        <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100" x-data="{ jobFilter: '', statusTab: 'all' }">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <div class="fw-semibold text-navy">Track Scraping Jobs</div>
+                    <div class="text-muted-ui small">Your team's SAFER lookups and refresh status</div>
+                </div>
+                <a href="{{ route('company.scraping-history') }}" class="shadcn-btn-outline text-decoration-none d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-arrow-up-right"></i><span>Full History</span>
+                </a>
             </div>
+
+            <div class="row g-3 mb-3">
+                @php
+                    $completedPct = $jobStats['total'] > 0 ? min(100, round(($jobStats['completed'] / $jobStats['total']) * 100)) : 0;
+                    $queuedPct = $jobStats['total'] > 0 ? min(100, round(($jobStats['queued'] / $jobStats['total']) * 100)) : 0;
+                    $failedPct = $jobStats['total'] > 0 ? min(100, round(($jobStats['failed'] / $jobStats['total']) * 100)) : 0;
+                @endphp
+                <div class="col-6 col-md-3" style="cursor: pointer;" @click="statusTab = statusTab === 'completed' ? 'all' : 'completed'">
+                    <div class="fs-5 fw-bold text-navy tabular-nums">{{ $jobStats['completed'] }}</div>
+                    <div class="small text-muted-ui mb-1">Completed <span class="text-accent">{{ $completedPct }}%</span></div>
+                    <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar" style="background: var(--ui-accent); width: {{ $completedPct }}%"></div></div>
+                </div>
+                <div class="col-6 col-md-3" style="cursor: pointer;" @click="statusTab = statusTab === 'pending' ? 'all' : 'pending'">
+                    <div class="fs-5 fw-bold text-navy tabular-nums">{{ $jobStats['queued'] }}</div>
+                    <div class="small text-muted-ui mb-1">In Queue <span>{{ $queuedPct }}%</span></div>
+                    <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar" style="background: var(--ui-primary); width: {{ $queuedPct }}%"></div></div>
+                </div>
+                <div class="col-6 col-md-3" style="cursor: pointer;" @click="statusTab = statusTab === 'failed' ? 'all' : 'failed'">
+                    <div class="fs-5 fw-bold text-navy tabular-nums">{{ $jobStats['failed'] }}</div>
+                    <div class="small text-muted-ui mb-1">Failed <span style="color: var(--ui-accent-red);">{{ $failedPct }}%</span></div>
+                    <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar bg-danger" style="width: {{ $failedPct }}%"></div></div>
+                </div>
+                <div class="col-6 col-md-3" style="cursor: pointer;" @click="statusTab = 'all'">
+                    <div class="fs-5 fw-bold text-navy tabular-nums">{{ $jobStats['total'] }}</div>
+                    <div class="small text-muted-ui mb-1">All Lookups</div>
+                    <div class="progress" style="height: 4px; background: var(--ui-muted);"><div class="progress-bar" style="background: var(--ui-primary); width: 100%"></div></div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <input type="text" class="form-control form-control-sm" style="max-width: 240px; border-color: var(--ui-border);" placeholder="Filter lookups..." x-model="jobFilter">
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn shadcn-btn-outline" :class="statusTab === 'all' && 'fw-semibold bg-light'" @click="statusTab = 'all'">All</button>
+                    <button type="button" class="btn shadcn-btn-outline" :class="statusTab === 'completed' && 'fw-semibold bg-light'" @click="statusTab = 'completed'">Completed</button>
+                    <button type="button" class="btn shadcn-btn-outline" :class="statusTab === 'failed' && 'fw-semibold bg-light'" @click="statusTab = 'failed'">Failed</button>
+                </div>
+            </div>
+
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0 small">
-                    <thead style="background: var(--color-surface); color: var(--color-secondary);">
-                        <tr><th class="ps-3 fw-medium">Query</th><th class="fw-medium">Method</th><th class="fw-medium">Status</th><th class="pe-3 text-end fw-medium">Time</th></tr>
+                    <thead style="color: var(--ui-text-muted);">
+                        <tr>
+                            <th class="fw-medium border-bottom">Query</th>
+                            <th class="fw-medium border-bottom">Type</th>
+                            <th class="fw-medium border-bottom">Carrier</th>
+                            <th class="fw-medium border-bottom">Status</th>
+                            <th class="fw-medium border-bottom text-end">Time</th>
+                        </tr>
                     </thead>
                     <tbody class="tabular-nums">
-                        @forelse ($recentJobs as $job)
-                            <tr>
-                                <td class="ps-3 fw-medium">
+                        @forelse ($recentJobs->take(8) as $job)
+                            <tr x-show="(statusTab === 'all' || statusTab === '{{ $job->status }}') && (jobFilter === '' || '{{ strtolower(($job->carrier?->legal_name ?? '') . ' ' . $job->search_query . ' ' . $job->status) }}'.includes(jobFilter.toLowerCase()))">
+                                <td class="fw-semibold text-navy">{{ $job->search_query }}</td>
+                                <td class="text-uppercase text-muted-ui">{{ $job->search_type }}</td>
+                                <td>
                                     @if ($job->carrier)
-                                        <a href="{{ route('company.carriers.show', $job->carrier) }}" class="text-navy text-decoration-none">{{ $job->search_query }}</a>
+                                        <a href="{{ route('company.carriers.show', $job->carrier) }}" class="text-navy text-decoration-none fw-medium">{{ $job->carrier->legal_name }}</a>
                                     @else
-                                        {{ $job->search_query }}
+                                        <span class="text-muted-ui">{{ $job->error_code ?: '—' }}</span>
                                     @endif
                                 </td>
-                                <td class="text-uppercase text-slate">{{ $job->search_type }}</td>
                                 <td>
-                                    <span class="badge bg-{{ $job->status === 'completed' ? 'success' : ($job->status === 'failed' ? 'danger' : 'warning') }}-subtle text-{{ $job->status === 'completed' ? 'success' : ($job->status === 'failed' ? 'danger' : 'warning') }}-emphasis">
+                                    <span class="d-inline-flex align-items-center gap-1 px-2 py-1 rounded-pill border" style="font-size: 0.72rem; border-color: var(--ui-border) !important;">
+                                        <span class="rounded-circle" style="width: 6px; height: 6px; background: {{ $job->status === 'completed' ? '#27815C' : ($job->status === 'failed' ? '#DC2626' : '#F59E0B') }};"></span>
                                         {{ ucfirst($job->status) }}
                                     </span>
                                 </td>
-                                <td class="pe-3 text-end text-slate">{{ $job->created_at->diffForHumans() }}</td>
+                                <td class="text-end text-muted-ui">{{ $job->created_at->diffForHumans() }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="text-center text-slate py-4">No scraping activity yet.</td></tr>
+                            <tr><td colspan="5" class="text-center text-muted-ui py-4">No lookups recorded yet.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
