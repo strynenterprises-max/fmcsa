@@ -170,8 +170,13 @@ class AdminBillingController extends Controller
     public function settings(): View
     {
         $setting = BillingSetting::current();
+        $recentChanges = AuditLog::with('user')
+            ->where('action', 'admin.billing_settings_updated')
+            ->latest('created_at')
+            ->limit(6)
+            ->get();
 
-        return view('admin.billing.settings', compact('setting'));
+        return view('admin.billing.settings', compact('setting', 'recentChanges'));
     }
 
     public function showCompany(Company $company, BillingService $billingService): View
