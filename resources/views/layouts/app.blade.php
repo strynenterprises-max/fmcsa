@@ -209,19 +209,23 @@
     cmdOpen: false,
     cmdQuery: '',
     cmdItems: [
-        { label: 'Workspace Dashboard', group: 'Intelligence', icon: 'bi-grid', url: '{{ route('company.dashboard') }}' },
-        { label: 'Search Carrier (SAFER)', group: 'Intelligence', icon: 'bi-search', url: '{{ route('company.search') }}' },
-        { label: 'Carrier Database', group: 'Intelligence', icon: 'bi-database', url: '{{ route('company.carriers.index') }}' },
-        { label: 'Saved Lists', group: 'Intelligence', icon: 'bi-folder2-open', url: '{{ route('company.lists.index') }}' },
-        { label: 'Excel & CSV Exports', group: 'Operations', icon: 'bi-file-earmark-excel', url: '{{ route('company.exports.index') }}' },
-        { label: 'Scraping History', group: 'Operations', icon: 'bi-clock-history', url: '{{ route('company.scraping-history') }}' },
+        { label: 'Dashboard', group: 'Workspace', icon: 'bi-grid', url: '{{ route('company.dashboard') }}' },
+        { label: 'Carrier Search', group: 'Workspace', icon: 'bi-search', url: '{{ route('company.search') }}' },
+        { label: 'Carrier Database', group: 'Workspace', icon: 'bi-database', url: '{{ route('company.carriers.index') }}' },
+        { label: 'Saved Carriers & Lists', group: 'Workspace', icon: 'bi-folder2-open', url: '{{ route('company.lists.index') }}' },
+        { label: 'Bulk Search', group: 'Workspace', icon: 'bi-stack', url: '{{ route('company.bulk-search') }}' },
+        { label: 'Exports & Reports', group: 'Workspace', icon: 'bi-file-earmark-excel', url: '{{ route('company.exports.index') }}' },
+        { label: 'Scraping History', group: 'Workspace', icon: 'bi-clock-history', url: '{{ route('company.scraping-history') }}' },
         @if ($isCompanyAdmin)
-        { label: 'Usage Summary', group: 'Billing & Usage', icon: 'bi-credit-card', url: '{{ route('company.billing.index') }}' },
-        { label: 'Monthly Invoices', group: 'Billing & Usage', icon: 'bi-receipt', url: '{{ route('company.billing.invoices.index') }}' },
-        { label: 'Usage Ledger', group: 'Billing & Usage', icon: 'bi-list-check', url: '{{ route('company.billing.usage.index') }}' },
-        { label: 'Team Management', group: 'Administration', icon: 'bi-people', url: '{{ route('company.team.index') }}' },
-        { label: 'Company Settings', group: 'Administration', icon: 'bi-gear', url: '{{ route('company.settings') }}' },
+        { label: 'Usage & Billing', group: 'Account', icon: 'bi-credit-card', url: '{{ route('company.billing.index') }}' },
+        { label: 'Monthly Invoices', group: 'Account', icon: 'bi-receipt', url: '{{ route('company.billing.invoices.index') }}' },
+        { label: 'Usage Ledger', group: 'Account', icon: 'bi-list-check', url: '{{ route('company.billing.usage.index') }}' },
+        { label: 'Team Management', group: 'Account', icon: 'bi-people', url: '{{ route('company.team.index') }}' },
+        { label: 'Company Settings', group: 'Account', icon: 'bi-gear', url: '{{ route('company.settings') }}' },
         @endif
+        { label: 'Notifications', group: 'Account', icon: 'bi-bell', url: '{{ route('company.notifications') }}' },
+        { label: 'Activity Logs', group: 'Account', icon: 'bi-journal-text', url: '{{ route('company.activity-logs') }}' },
+        { label: 'Support Tickets', group: 'Account', icon: 'bi-life-preserver', url: '{{ route('company.support-tickets.index') }}' },
         { label: 'My Profile', group: 'Account', icon: 'bi-person-circle', url: '{{ route('company.profile') }}' }
     ],
     get filteredCmd() {
@@ -258,61 +262,44 @@
             </button>
 
             <nav class="flex-grow-1 overflow-auto">
-                <a class="shadcn-nav-link {{ request()->routeIs('company.dashboard') ? 'active' : '' }}" href="{{ route('company.dashboard') }}">
-                    <span><i class="bi bi-grid me-2"></i>Overview</span>
-                </a>
-
-                {{-- Carrier Intelligence Category Dropdown --}}
-                <div x-data="{ open: true }" class="mt-1">
+                {{-- WORKSPACE --}}
+                <div x-data="{ open: true }">
                     <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
-                        <span><i class="bi bi-database me-2"></i>Carrier Intelligence</span>
+                        <span><i class="bi bi-grid me-2"></i>Workspace</span>
                         <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
                     </button>
                     <div x-show="open" x-cloak class="ps-2 ms-2 border-start mb-1" style="border-color: var(--ui-border) !important;">
-                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.search*') ? 'active' : '' }}" href="{{ route('company.search') }}" style="font-size: 0.8rem;"><span>Search Carrier</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.dashboard') ? 'active' : '' }}" href="{{ route('company.dashboard') }}" style="font-size: 0.8rem;"><span>Dashboard</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.search') ? 'active' : '' }}" href="{{ route('company.search') }}" style="font-size: 0.8rem;"><span>Carrier Search</span></a>
                         <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.carriers.*') ? 'active' : '' }}" href="{{ route('company.carriers.index') }}" style="font-size: 0.8rem;"><span>Carrier Database</span></a>
-                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.lists.*') ? 'active' : '' }}" href="{{ route('company.lists.index') }}" style="font-size: 0.8rem;"><span>Saved Lists</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.lists.*') ? 'active' : '' }}" href="{{ route('company.lists.index') }}" style="font-size: 0.8rem;"><span>Saved Carriers &amp; Lists</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.bulk-search') ? 'active' : '' }}" href="{{ route('company.bulk-search') }}" style="font-size: 0.8rem;"><span>Bulk Search</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.exports.*') ? 'active' : '' }}" href="{{ route('company.exports.index') }}" style="font-size: 0.8rem;"><span>Exports &amp; Reports</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.scraping-history') ? 'active' : '' }}" href="{{ route('company.scraping-history') }}" style="font-size: 0.8rem;"><span>Scraping History</span></a>
                     </div>
                 </div>
 
-                {{-- Operations Category Dropdown --}}
+                {{-- ACCOUNT --}}
                 <div x-data="{ open: true }" class="mt-1">
                     <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
-                        <span><i class="bi bi-clock-history me-2"></i>Operations</span>
+                        <span><i class="bi bi-person-badge me-2"></i>Account</span>
                         <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
                     </button>
                     <div x-show="open" x-cloak class="ps-2 ms-2 border-start mb-1" style="border-color: var(--ui-border) !important;">
-                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.scraping-history') ? 'active' : '' }}" href="{{ route('company.scraping-history') }}" style="font-size: 0.8rem;"><span>Scraping History</span></a>
-                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.exports.*') ? 'active' : '' }}" href="{{ route('company.exports.index') }}" style="font-size: 0.8rem;"><span>Export History</span></a>
-                    </div>
-                </div>
-
-                @if ($isCompanyAdmin)
-                    {{-- Billing & Usage Category Dropdown --}}
-                    <div x-data="{ open: true }" class="mt-1">
-                        <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
-                            <span><i class="bi bi-credit-card me-2"></i>Billing &amp; Usage</span>
-                            <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
-                        </button>
-                        <div x-show="open" x-cloak class="ps-2 ms-2 border-start mb-1" style="border-color: var(--ui-border) !important;">
-                            <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.billing.index') ? 'active' : '' }}" href="{{ route('company.billing.index') }}" style="font-size: 0.8rem;"><span>Usage Summary</span></a>
+                        @if ($isCompanyAdmin)
+                            <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.billing.index') ? 'active' : '' }}" href="{{ route('company.billing.index') }}" style="font-size: 0.8rem;"><span>Usage &amp; Billing</span></a>
                             <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.billing.invoices.*') ? 'active' : '' }}" href="{{ route('company.billing.invoices.index') }}" style="font-size: 0.8rem;"><span>Monthly Invoices</span></a>
                             <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.billing.usage.*') ? 'active' : '' }}" href="{{ route('company.billing.usage.index') }}" style="font-size: 0.8rem;"><span>Usage Ledger</span></a>
-                        </div>
-                    </div>
-
-                    {{-- Administration Category Dropdown --}}
-                    <div x-data="{ open: true }" class="mt-1">
-                        <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
-                            <span><i class="bi bi-gear me-2"></i>Administration</span>
-                            <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
-                        </button>
-                        <div x-show="open" x-cloak class="ps-2 ms-2 border-start mb-1" style="border-color: var(--ui-border) !important;">
                             <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.team.*') ? 'active' : '' }}" href="{{ route('company.team.index') }}" style="font-size: 0.8rem;"><span>Team Management</span></a>
+                        @endif
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.notifications') ? 'active' : '' }}" href="{{ route('company.notifications') }}" style="font-size: 0.8rem;"><span>Notifications</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.activity-logs') ? 'active' : '' }}" href="{{ route('company.activity-logs') }}" style="font-size: 0.8rem;"><span>Activity Logs</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.support-tickets.*') ? 'active' : '' }}" href="{{ route('company.support-tickets.index') }}" style="font-size: 0.8rem;"><span>Support Tickets</span></a>
+                        @if ($isCompanyAdmin)
                             <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.settings') ? 'active' : '' }}" href="{{ route('company.settings') }}" style="font-size: 0.8rem;"><span>Company Settings</span></a>
-                        </div>
+                        @endif
                     </div>
-                @endif
+                </div>
             </nav>
 
             {{-- Professional Workspace Profile Card --}}
@@ -364,16 +351,22 @@
                 @endif
 
                 <nav class="flex-grow-1 overflow-auto">
-                    <a class="shadcn-nav-link {{ request()->routeIs('company.dashboard') ? 'active' : '' }}" href="{{ route('company.dashboard') }}"><span><i class="bi bi-grid me-2"></i>Overview</span></a>
-                    <a class="shadcn-nav-link {{ request()->routeIs('company.search*') ? 'active' : '' }}" href="{{ route('company.search') }}"><span><i class="bi bi-search me-2"></i>Search Carrier</span></a>
-                    <a class="shadcn-nav-link {{ request()->routeIs('company.carriers.*') ? 'active' : '' }}" href="{{ route('company.carriers.index') }}"><span><i class="bi bi-database me-2"></i>Carrier Database</span></a>
-                    <a class="shadcn-nav-link {{ request()->routeIs('company.lists.*') ? 'active' : '' }}" href="{{ route('company.lists.index') }}"><span><i class="bi bi-folder2-open me-2"></i>Saved Lists</span></a>
-                    <a class="shadcn-nav-link {{ request()->routeIs('company.exports.*') ? 'active' : '' }}" href="{{ route('company.exports.index') }}"><span><i class="bi bi-file-earmark-excel me-2"></i>Export History</span></a>
-                    <a class="shadcn-nav-link {{ request()->routeIs('company.scraping-history') ? 'active' : '' }}" href="{{ route('company.scraping-history') }}"><span><i class="bi bi-clock-history me-2"></i>Scraping History</span></a>
+                    <a class="shadcn-nav-link {{ request()->routeIs('company.dashboard') ? 'active' : '' }}" href="{{ route('company.dashboard') }}"><span>Dashboard</span></a>
+                    <a class="shadcn-nav-link {{ request()->routeIs('company.search') ? 'active' : '' }}" href="{{ route('company.search') }}"><span>Carrier Search</span></a>
+                    <a class="shadcn-nav-link {{ request()->routeIs('company.carriers.*') ? 'active' : '' }}" href="{{ route('company.carriers.index') }}"><span>Carrier Database</span></a>
+                    <a class="shadcn-nav-link {{ request()->routeIs('company.lists.*') ? 'active' : '' }}" href="{{ route('company.lists.index') }}"><span>Saved Carriers &amp; Lists</span></a>
+                    <a class="shadcn-nav-link {{ request()->routeIs('company.bulk-search') ? 'active' : '' }}" href="{{ route('company.bulk-search') }}"><span>Bulk Search</span></a>
+                    <a class="shadcn-nav-link {{ request()->routeIs('company.exports.*') ? 'active' : '' }}" href="{{ route('company.exports.index') }}"><span>Exports &amp; Reports</span></a>
+                    <a class="shadcn-nav-link {{ request()->routeIs('company.scraping-history') ? 'active' : '' }}" href="{{ route('company.scraping-history') }}"><span>Scraping History</span></a>
                     @if ($isCompanyAdmin)
-                        <a class="shadcn-nav-link {{ request()->routeIs('company.team.*') ? 'active' : '' }}" href="{{ route('company.team.index') }}"><span><i class="bi bi-people me-2"></i>Team Management</span></a>
-                        <a class="shadcn-nav-link {{ request()->routeIs('company.billing.*') || request()->routeIs('company.subscription.*') ? 'active' : '' }}" href="{{ route('company.billing.index') }}"><span><i class="bi bi-credit-card me-2"></i>Billing &amp; Usage</span></a>
-                        <a class="shadcn-nav-link {{ request()->routeIs('company.settings') ? 'active' : '' }}" href="{{ route('company.settings') }}"><span><i class="bi bi-gear me-2"></i>Company Settings</span></a>
+                        <a class="shadcn-nav-link {{ request()->routeIs('company.billing.*') ? 'active' : '' }}" href="{{ route('company.billing.index') }}"><span>Usage &amp; Billing</span></a>
+                        <a class="shadcn-nav-link {{ request()->routeIs('company.team.*') ? 'active' : '' }}" href="{{ route('company.team.index') }}"><span>Team Management</span></a>
+                    @endif
+                    <a class="shadcn-nav-link {{ request()->routeIs('company.notifications') ? 'active' : '' }}" href="{{ route('company.notifications') }}"><span>Notifications</span></a>
+                    <a class="shadcn-nav-link {{ request()->routeIs('company.activity-logs') ? 'active' : '' }}" href="{{ route('company.activity-logs') }}"><span>Activity Logs</span></a>
+                    <a class="shadcn-nav-link {{ request()->routeIs('company.support-tickets.*') ? 'active' : '' }}" href="{{ route('company.support-tickets.index') }}"><span>Support Tickets</span></a>
+                    @if ($isCompanyAdmin)
+                        <a class="shadcn-nav-link {{ request()->routeIs('company.settings') ? 'active' : '' }}" href="{{ route('company.settings') }}"><span>Company Settings</span></a>
                     @endif
                 </nav>
 

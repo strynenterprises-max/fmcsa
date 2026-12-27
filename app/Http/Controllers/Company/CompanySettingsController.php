@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Company;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Company;
+use App\Models\PlatformSetting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -165,5 +167,39 @@ class CompanySettingsController extends Controller
         $user->update($data);
 
         return back()->with('success', 'Profile updated.');
+    }
+
+    public function notifications(Request $request): View
+    {
+        /** @var Company $company */
+        $company = $request->attributes->get('company');
+
+        $globalBanner = (string) PlatformSetting::getValue('system_notification', '');
+        $billingNotifications = $company->billingNotifications()->latest('created_at')->paginate(15);
+        $recentJobs = $company->scrapingJobs()->with('carrier')->latest()->limit(8)->get();
+
+        return view('company.notifications', compact('company', 'globalBanner', 'billingNotifications', 'recentJobs'));
+    }
+
+    public function activityLogs(Request $request): View
+    {
+        /** @var Company $company */
+        $company = $request->attributes->get('company');
+
+        $query = AuditLog::with('user')
+            ->where('company_id', $company->id)
+            ->latest('created_at');
+
+        if ($action = trim((string) $request->query('action'))) {
+            $query->where('action', 'like', "%{$action}%");
+        }
+        if ($userId = $request->query('user_id')) {
+            $query->where('user_id', (int) $userId);
+        }
+
+        $logs = $query->paginate(25)->withQueryString();
+        $teamMembers = $company->users()->orderBy('name')->get(['users.id', 'users.name']);
+
+        return view('company.activity-logs', compact('company', 'logs', 'teamMembers'));
     }
 }

@@ -17,6 +17,7 @@ use App\Http\Controllers\Carrier\ExportController;
 use App\Http\Controllers\Company\BillingController;
 use App\Http\Controllers\Company\CompanySettingsController;
 use App\Http\Controllers\Company\DashboardController;
+use App\Http\Controllers\Company\SupportTicketController;
 use App\Http\Controllers\Company\TeamController;
 use App\Http\Controllers\PublicController;
 use Illuminate\Support\Facades\Route;
@@ -54,6 +55,7 @@ Route::prefix('app')->name('company.')->middleware(['auth', 'company.access'])->
     // Carrier Search
     Route::middleware('company.permission:search')->group(function () {
         Route::get('/search', [CarrierSearchController::class, 'index'])->name('search');
+        Route::get('/bulk-search', [CarrierSearchController::class, 'index'])->name('bulk-search');
         Route::post('/search', [CarrierSearchController::class, 'search'])->name('search.submit');
         Route::post('/search/bulk', [CarrierSearchController::class, 'bulkSearch'])->name('search.bulk');
         Route::post('/carriers/{carrier}/refresh', [CarrierSearchController::class, 'refresh'])->name('carriers.refresh');
@@ -94,6 +96,12 @@ Route::prefix('app')->name('company.')->middleware(['auth', 'company.access'])->
     Route::post('/scraping-history/process-queue', [CompanySettingsController::class, 'processQueue'])->name('scraping-history.process');
     Route::get('/profile', [CompanySettingsController::class, 'profile'])->name('profile');
     Route::put('/profile', [CompanySettingsController::class, 'updateProfile'])->name('profile.update');
+    Route::get('/notifications', [CompanySettingsController::class, 'notifications'])->name('notifications');
+    Route::get('/activity-logs', [CompanySettingsController::class, 'activityLogs'])->name('activity-logs');
+    Route::get('/support-tickets', [SupportTicketController::class, 'index'])->name('support-tickets.index');
+    Route::post('/support-tickets', [SupportTicketController::class, 'store'])->name('support-tickets.store');
+    Route::get('/support-tickets/{ticket}', [SupportTicketController::class, 'show'])->name('support-tickets.show');
+    Route::post('/support-tickets/{ticket}/reply', [SupportTicketController::class, 'reply'])->name('support-tickets.reply');
 
     // Company Admin Only
     Route::middleware('company.permission:company_admin')->group(function () {

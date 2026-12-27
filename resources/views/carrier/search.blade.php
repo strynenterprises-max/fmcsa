@@ -77,7 +77,7 @@
 
 {{-- Two-Column Search Workspace --}}
 <div class="row g-4" x-data="{
-    lookupMode: '{{ old('bulk_mode') ? 'bulk' : 'single' }}',
+    lookupMode: '{{ old('bulk_mode') || request()->routeIs('company.bulk-search') ? 'bulk' : 'single' }}',
     searchType: '{{ old('search_type', 'usdot') }}',
     queryVal: '{{ old('search_query', '') }}',
     bulkMode: '{{ old('bulk_mode', 'range') }}',
