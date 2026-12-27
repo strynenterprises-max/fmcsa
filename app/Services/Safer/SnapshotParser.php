@@ -110,12 +110,12 @@ class SnapshotParser
             'drivers' => $this->parseNullableInt($this->findValue($kv, ['Drivers:', 'Drivers'])),
 
             // B. Operating Authority
-            'operating_authority_status' => $this->cleanText($this->findValue($kv, ['Operating Authority Status:', 'Operating Authority Status'])),
+            'operating_authority_status' => $this->cleanAuthorityStatus($this->findValue($kv, ['Operating Authority Status:', 'Operating Authority Status'])),
             'mc_number' => $mcNumber,
             'mx_number' => $mxNumber,
             'ff_number' => $ffNumber,
             'authority_classification' => null,
-            'authority_status' => $this->cleanText($this->findValue($kv, ['Operating Authority Status:', 'Operating Authority Status'])),
+            'authority_status' => $this->cleanAuthorityStatus($this->findValue($kv, ['Operating Authority Status:', 'Operating Authority Status'])),
 
             // C, D, E. Classifications (preserving both selected and unselected)
             'operation_classifications' => $this->parseCheckmarks($crawler, 'Operation Classification', self::OPERATION_CLASSIFICATIONS),
@@ -135,25 +135,48 @@ class SnapshotParser
     {
         $pairs = [];
 
-        $crawler->filter('tr')->each(function (Crawler $tr) use (&$pairs) {
-            $thNodes = $tr->filter('th');
-            $tdNodes = $tr->filter('td');
+        $crawler->filter('th')->each(function (Crawler $th) use (&$pairs) {
+            $node = $th->getNode(0);
+            if (! $node) {
+                return;
+            }
 
-            if ($thNodes->count() > 0 && $tdNodes->count() > 0) {
-                $thCount = $thNodes->count();
-                $tdCount = $tdNodes->count();
+            $key = $this->normalizeSpaces($th->text('', true));
+            if ($key === '') {
+                return;
+            }
 
-                for ($i = 0; $i < min($thCount, $tdCount); $i++) {
-                    $key = trim(preg_replace('/\s+/', ' ', $thNodes->eq($i)->text('', true)) ?? '');
-                    $val = trim(preg_replace('/\s+/', ' ', $tdNodes->eq($i)->text('', true)) ?? '');
-                    if ($key !== '' && ! array_key_exists($key, $pairs)) {
-                        $pairs[$key] = $val;
+            // Walk immediate siblings to find the matching <td> in the same row
+            $sibling = $node->nextSibling;
+            while ($sibling) {
+                if ($sibling instanceof \DOMElement) {
+                    $tag = strtolower($sibling->tagName);
+                    if ($tag === 'th') {
+                        break;
+                    }
+                    if ($tag === 'td') {
+                        $tdCrawler = new Crawler($sibling);
+                        if ($tdCrawler->filter('table')->count() === 0) {
+                            $val = $this->normalizeSpaces($tdCrawler->text('', true));
+                            if (! array_key_exists($key, $pairs)) {
+                                $pairs[$key] = $val;
+                            }
+                        }
+                        break;
                     }
                 }
+                $sibling = $sibling->nextSibling;
             }
         });
 
         return $pairs;
+    }
+
+    protected function normalizeSpaces(string $text): string
+    {
+        $text = str_replace("\xC2\xA0", ' ', $text);
+
+        return trim(preg_replace('/\s+/', ' ', $text) ?? '');
     }
 
     protected function findValue(array $kv, array $candidates): ?string
@@ -182,53 +205,42 @@ class SnapshotParser
             $results[$canonical] = false;
         }
 
-        $tables = $crawler->filter('table');
-        foreach ($tables as $node) {
-            $tableCrawler = new Crawler($node);
-            $text = $tableCrawler->text('', true);
+        $targetTable = null;
+        $crawler->filter('table')->each(function (Crawler $table) use (&$targetTable, $sectionName) {
+            $summary = $table->attr('summary') ?? '';
+            if (stripos($summary, $sectionName) !== false) {
+                $targetTable = $table;
+            }
+        });
 
-            if (stripos($text, $sectionName) !== false) {
-                $tableCrawler->filter('td')->each(function (Crawler $td) use (&$results, $map) {
-                    $cellText = trim(preg_replace('/\s+/', ' ', $td->text('', true)) ?? '');
-                    if ($cellText === '') {
-                        return;
+        if (! $targetTable) {
+            $crawler->filter('table')->each(function (Crawler $table) use (&$targetTable, $sectionName) {
+                $text = $table->text('', true);
+                if (stripos($text, $sectionName) !== false && stripos($text, 'USDOT INFORMATION') === false) {
+                    $targetTable = $table;
+                }
+            });
+        }
+
+        if ($targetTable) {
+            $targetTable->filter('tr')->each(function (Crawler $tr) use (&$results, $map) {
+                $cells = [];
+                $tr->filter('td')->each(function (Crawler $td) use (&$cells) {
+                    if ($td->filter('table')->count() === 0) {
+                        $cells[] = $this->normalizeSpaces($td->text('', true));
                     }
+                });
 
-                    foreach ($map as $saferLabel => $canonical) {
-                        if (stripos($cellText, $saferLabel) !== false) {
-                            $hasX = preg_match('/^X\b/i', $cellText) === 1
-                                || str_contains($td->html(), 'X')
-                                || stripos($td->attr('class') ?? '', 'selected') !== false;
-
-                            if ($hasX) {
-                                // Check parent row or previous sibling td for 'X'
+                for ($i = 0; $i < count($cells) - 1; $i++) {
+                    if (strtoupper($cells[$i]) === 'X') {
+                        foreach ($map as $saferLabel => $canonical) {
+                            if (stripos($cells[$i + 1], $saferLabel) !== false) {
                                 $results[$canonical] = true;
                             }
                         }
                     }
-                });
-
-                // SAFER often places 'X' in the <td> immediately preceding the label <td>
-                $tableCrawler->filter('tr')->each(function (Crawler $tr) use (&$results, $map) {
-                    $cells = [];
-                    $tr->filter('td')->each(function (Crawler $td) use (&$cells) {
-                        $cells[] = trim(preg_replace('/\s+/', ' ', $td->text('', true)) ?? '');
-                    });
-
-                    for ($i = 0; $i < count($cells); $i++) {
-                        $val = $cells[$i];
-                        if (strtoupper($val) === 'X' && isset($cells[$i + 1])) {
-                            foreach ($map as $saferLabel => $canonical) {
-                                if (stripos($cells[$i + 1], $saferLabel) !== false) {
-                                    $results[$canonical] = true;
-                                }
-                            }
-                        }
-                    }
-                });
-
-                break;
-            }
+                }
+            });
         }
 
         return $results;
@@ -295,12 +307,25 @@ class SnapshotParser
         if ($value === null) {
             return null;
         }
-        $clean = trim(preg_replace('/\s+/', ' ', $value) ?? '');
+        $clean = $this->normalizeSpaces($value);
         if ($clean === '' || $clean === '--' || strcasecmp($clean, 'None') === 0) {
             return null;
         }
 
         return $clean;
+    }
+
+    protected function cleanAuthorityStatus(?string $value): ?string
+    {
+        $clean = $this->cleanText($value);
+        if ($clean === null) {
+            return null;
+        }
+
+        $clean = preg_replace('/For Licensing and Insurance details\s*click here\.?/i', '', $clean) ?? $clean;
+        $clean = $this->normalizeSpaces($clean);
+
+        return mb_substr($clean, 0, 145) ?: null;
     }
 
     protected function cleanAddress(?string $value): ?string

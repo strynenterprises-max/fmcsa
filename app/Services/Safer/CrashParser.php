@@ -18,46 +18,42 @@ class CrashParser
 
     protected function parseCrashSection(Crawler $crawler, string $country): array
     {
-        $heading = $country === 'US' ? 'US Crash' : 'Canadian Crash';
         $empty = ['fatal' => null, 'injury' => null, 'tow' => null, 'total' => null];
 
-        $tables = $crawler->filter('table');
-        foreach ($tables as $node) {
-            $tableCrawler = new Crawler($node);
-            $text = $tableCrawler->text('', true);
-
-            if (stripos($text, $heading) !== false && stripos($text, 'Fatal') !== false && stripos($text, 'Injury') !== false) {
-                $target = $tableCrawler;
-                $nested = $tableCrawler->filter('table');
-                foreach ($nested as $child) {
-                    $c = new Crawler($child);
-                    if (stripos($c->text('', true), 'Fatal') !== false && stripos($c->text('', true), 'Crashes') !== false) {
-                        $target = $c;
-                        break;
-                    }
+        $crashTables = [];
+        $crawler->filter('table')->each(function (Crawler $table) use (&$crashTables) {
+            if ($table->filter('table')->count() === 1) {
+                $text = $table->text('', true);
+                if (stripos($text, 'Fatal') !== false && stripos($text, 'Injury') !== false && stripos($text, 'Crashes') !== false) {
+                    $crashTables[] = $table;
                 }
+            }
+        });
 
-                $rows = [];
-                $target->filter('tr')->each(function (Crawler $tr) use (&$rows) {
-                    $cells = [];
-                    $tr->filter('th, td')->each(function (Crawler $cell) use (&$cells) {
-                        $cells[] = trim(preg_replace('/\s+/', ' ', $cell->text('', true)) ?? '');
-                    });
-                    if (! empty($cells)) {
-                        $rows[] = $cells;
-                    }
-                });
+        $target = $country === 'US' ? ($crashTables[0] ?? null) : ($crashTables[1] ?? null);
+        if (! $target) {
+            return $empty;
+        }
 
-                foreach ($rows as $cells) {
-                    if (count($cells) >= 5 && stripos($cells[0], 'Crashes') !== false) {
-                        return [
-                            'fatal' => $this->toInt($cells[1] ?? null),
-                            'injury' => $this->toInt($cells[2] ?? null),
-                            'tow' => $this->toInt($cells[3] ?? null),
-                            'total' => $this->toInt($cells[4] ?? null),
-                        ];
-                    }
-                }
+        $rows = [];
+        $target->filter('tr')->each(function (Crawler $tr) use (&$rows) {
+            $cells = [];
+            $tr->filter('th, td')->each(function (Crawler $cell) use (&$cells) {
+                $cells[] = trim(preg_replace('/\s+/', ' ', str_replace("\xC2\xA0", ' ', $cell->text('', true))) ?? '');
+            });
+            if (! empty($cells)) {
+                $rows[] = $cells;
+            }
+        });
+
+        foreach ($rows as $cells) {
+            if (count($cells) >= 5 && stripos($cells[0], 'Crashes') !== false) {
+                return [
+                    'fatal' => $this->toInt($cells[1] ?? null),
+                    'injury' => $this->toInt($cells[2] ?? null),
+                    'tow' => $this->toInt($cells[3] ?? null),
+                    'total' => $this->toInt($cells[4] ?? null),
+                ];
             }
         }
 

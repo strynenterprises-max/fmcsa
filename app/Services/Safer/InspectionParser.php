@@ -23,7 +23,7 @@ class InspectionParser
             ? 'US Inspection results'
             : 'Canadian Inspection results';
 
-        $table = $this->findTableAfterText($crawler, $heading);
+        $table = $this->findTableAfterText($crawler, $heading, $country);
         if (! $table) {
             return [
                 'total_inspections' => null,
@@ -100,26 +100,24 @@ class InspectionParser
         return $data;
     }
 
-    protected function findTableAfterText(Crawler $crawler, string $needle): ?Crawler
+    protected function findTableAfterText(Crawler $crawler, string $needle, string $country = 'US'): ?Crawler
     {
-        $tables = $crawler->filter('table');
-        foreach ($tables as $node) {
-            $tableCrawler = new Crawler($node);
-            $text = $tableCrawler->text('', true);
-            if (stripos($text, $needle) !== false) {
-                $nested = $tableCrawler->filter('table');
-                if ($nested->count() > 0) {
-                    foreach ($nested as $child) {
-                        $c = new Crawler($child);
-                        if (stripos($c->text('', true), 'Inspections') !== false && stripos($c->text('', true), 'Vehicle') !== false) {
-                            return $c;
-                        }
-                    }
-                }
-                if (stripos($text, 'Inspections') !== false && stripos($text, 'Vehicle') !== false) {
-                    return $tableCrawler;
+        $inspectionTables = [];
+        $crawler->filter('table')->each(function (Crawler $table) use (&$inspectionTables) {
+            if ($table->filter('table')->count() === 1) {
+                $text = $table->text('', true);
+                if (stripos($text, 'Inspections') !== false && stripos($text, 'Vehicle') !== false && stripos($text, 'Driver') !== false) {
+                    $inspectionTables[] = $table;
                 }
             }
+        });
+
+        if ($country === 'US' && isset($inspectionTables[0])) {
+            return $inspectionTables[0];
+        }
+
+        if ($country === 'CA' && isset($inspectionTables[1])) {
+            return $inspectionTables[1];
         }
 
         return null;
