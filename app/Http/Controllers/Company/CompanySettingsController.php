@@ -7,6 +7,8 @@ use App\Models\Company;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -84,6 +86,29 @@ class CompanySettingsController extends Controller
             'stats' => $stats,
             'jobs' => $jobs,
         ]);
+    }
+
+    public function processQueue(Request $request): JsonResponse
+    {
+        $lock = Cache::lock('safer_web_queue_runner', 25);
+
+        if (! $lock->get()) {
+            return response()->json(['status' => 'busy']);
+        }
+
+        try {
+            @set_time_limit(60);
+            Artisan::call('queue:work', [
+                '--stop-when-empty' => true,
+                '--max-time' => 15,
+                '--tries' => 2,
+                '--sleep' => 0,
+            ]);
+        } finally {
+            $lock->release();
+        }
+
+        return $this->scrapingHistoryPoll($request);
     }
 
     public function settings(Request $request): View

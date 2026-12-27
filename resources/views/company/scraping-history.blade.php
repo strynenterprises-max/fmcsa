@@ -24,6 +24,7 @@
     jobs: @js($initialJobs),
     hasFilters: {{ request()->hasAny(['q', 'status']) ? 'true' : 'false' }},
     polling: false,
+    processingQueue: false,
     pollTimer: null,
     get doneCount() {
         return (this.stats.completed || 0) + (this.stats.failed || 0);
@@ -35,11 +36,39 @@
     init() {
         if ((this.stats.queued || 0) > 0 && !this.hasFilters) {
             this.startPolling();
+            this.triggerQueueRunner();
         }
     },
     startPolling() {
         if (this.pollTimer) return;
-        this.pollTimer = setInterval(() => this.fetchLatest(), 3000);
+        this.pollTimer = setInterval(() => {
+            this.fetchLatest();
+            if ((this.stats.queued || 0) > 0) {
+                this.triggerQueueRunner();
+            }
+        }, 3000);
+    },
+    async triggerQueueRunner() {
+        if (this.processingQueue || (this.stats.queued || 0) === 0) return;
+        this.processingQueue = true;
+        try {
+            const res = await fetch('{{ route('company.scraping-history.process') }}', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                }
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (data.stats) this.stats = data.stats;
+                if (data.jobs) this.jobs = data.jobs;
+            }
+        } catch (e) {
+            // ignore transient network error
+        } finally {
+            this.processingQueue = false;
+        }
     },
     async fetchLatest() {
         if (this.polling) return;
@@ -92,7 +121,7 @@
                         Background Collection Active &middot; <span class="tabular-nums" x-text="stats.queued"></span> queued
                     </div>
                     <div class="text-muted-ui" style="font-size: 0.74rem;">
-                        Auto-refreshing every 3 seconds as jobs complete. Ensure <code>php artisan queue:work</code> is running.
+                        Processing automatically in concurrent batches and refreshing live every 3 seconds.
                     </div>
                 </div>
             </div>

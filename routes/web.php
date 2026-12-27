@@ -89,6 +89,7 @@ Route::prefix('app')->name('company.')->middleware(['auth', 'company.access'])->
     // Scraping History & User Profile
     Route::get('/scraping-history', [CompanySettingsController::class, 'scrapingHistory'])->name('scraping-history');
     Route::get('/scraping-history/poll', [CompanySettingsController::class, 'scrapingHistoryPoll'])->name('scraping-history.poll');
+    Route::post('/scraping-history/process-queue', [CompanySettingsController::class, 'processQueue'])->name('scraping-history.process');
     Route::get('/profile', [CompanySettingsController::class, 'profile'])->name('profile');
     Route::put('/profile', [CompanySettingsController::class, 'updateProfile'])->name('profile.update');
 
