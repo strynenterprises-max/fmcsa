@@ -15,9 +15,27 @@ class CarrierListController extends Controller
     {
         /** @var Company $company */
         $company = $request->attributes->get('company');
-        $lists = $company->carrierLists()->withCount('items')->latest()->get();
 
-        return view('carrier.lists.index', compact('company', 'lists'));
+        $allLists = $company->carrierLists()->withCount('items')->get();
+        $listStats = [
+            'total_lists' => $allLists->count(),
+            'total_assignments' => (int) $allLists->sum('items_count'),
+            'populated_lists' => $allLists->where('items_count', '>', 0)->count(),
+            'latest_at' => $allLists->sortByDesc('created_at')->first()?->created_at?->diffForHumans() ?? 'None yet',
+        ];
+
+        $query = $company->carrierLists()->with('creator')->withCount('items')->latest();
+
+        if ($search = trim((string) $request->query('q'))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%");
+            });
+        }
+
+        $lists = $query->get();
+
+        return view('carrier.lists.index', compact('company', 'lists', 'listStats'));
     }
 
     public function store(Request $request): RedirectResponse
