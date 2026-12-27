@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Carrier;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\ProcessBulkCarrierBatchJob;
 use App\Jobs\ProcessCarrierSearchJob;
 use App\Models\Carrier;
 use App\Models\CarrierList;
@@ -173,6 +174,7 @@ class CarrierSearchController extends Controller
         }
 
         $autoSave = $request->boolean('auto_save', true) || $listId !== null;
+        $createdIds = [];
 
         foreach ($queries as $q) {
             $job = ScrapingJob::create([
@@ -183,12 +185,16 @@ class CarrierSearchController extends Controller
                 'is_refresh' => false,
                 'status' => 'pending',
             ]);
+            $createdIds[] = $job->id;
+        }
 
-            ProcessCarrierSearchJob::dispatch($job, $listId, $autoSave);
+        // Dispatch in concurrent batches of 10 for high-speed parallel SAFER lookups
+        foreach (array_chunk($createdIds, 10) as $chunkIds) {
+            ProcessBulkCarrierBatchJob::dispatch($chunkIds, $listId, $autoSave);
         }
 
         return redirect()->route('company.scraping-history')
-            ->with('success', count($queries) . ' carrier lookups queued for background collection.');
+            ->with('success', count($queries) . ' carrier lookups queued in concurrent batches.');
     }
 
     public function refresh(

@@ -49,8 +49,20 @@ class CarrierSearch
             throw new RuntimeException("SAFER returned HTTP status {$response->status()}.", 502);
         }
 
-        $html = $response->body();
+        return $this->resolveHtmlResponse($response->body(), $url, $response->status(), $searchType, $normalized, $proxy);
+    }
 
+    /**
+     * @return array{html: string, url: string, status: int}
+     */
+    public function resolveHtmlResponse(
+        string $html,
+        string $url,
+        int $status,
+        string $searchType,
+        string $normalized,
+        ?ProxySetting $proxy = null
+    ): array {
         if ($this->isNotFoundPage($html)) {
             throw new RuntimeException("No carrier record found in SAFER for {$searchType} {$normalized}.", 404);
         }
@@ -78,7 +90,7 @@ class CarrierSearch
         return [
             'html' => $html,
             'url' => $url,
-            'status' => $response->status(),
+            'status' => $status,
         ];
     }
 
