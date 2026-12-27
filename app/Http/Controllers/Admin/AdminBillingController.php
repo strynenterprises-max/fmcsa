@@ -137,10 +137,23 @@ class AdminBillingController extends Controller
     public function invoices(Request $request): View
     {
         $setting = BillingSetting::current();
+
+        $invoiceStats = [
+            'total_count' => Invoice::count(),
+            'issued_count' => Invoice::whereIn('status', ['issued', 'partially_paid'])->count(),
+            'paid_count' => Invoice::where('status', 'paid')->count(),
+            'overdue_count' => Invoice::where('status', 'overdue')->count(),
+            'collected_total' => Money::formatDecimal(Money::toMicro((string) Payment::where('status', 'completed')->sum('amount')), 2),
+            'outstanding_total' => Money::formatDecimal(Money::toMicro((string) Invoice::whereIn('status', ['issued', 'partially_paid', 'overdue'])->sum('outstanding_balance')), 2),
+        ];
+
         $invQuery = Invoice::with('company')->latest('billing_period')->latest('id');
 
         if ($status = $request->query('status')) {
             $invQuery->where('status', $status);
+        }
+        if ($period = trim((string) $request->query('period'))) {
+            $invQuery->where('billing_period', $period);
         }
         if ($q = trim((string) $request->query('q'))) {
             $invQuery->where(function ($sub) use ($q) {
@@ -151,7 +164,7 @@ class AdminBillingController extends Controller
 
         $invoices = $invQuery->paginate(20)->withQueryString();
 
-        return view('admin.billing.invoices', compact('setting', 'invoices'));
+        return view('admin.billing.invoices', compact('setting', 'invoices', 'invoiceStats'));
     }
 
     public function settings(): View
