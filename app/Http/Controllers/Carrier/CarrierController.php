@@ -20,6 +20,16 @@ class CarrierController extends Controller
         /** @var Company $company */
         $company = $request->attributes->get('company');
 
+        $baseQuery = $company->savedCarriers()->wherePivot('is_saved', true);
+
+        $carrierStats = [
+            'total' => (clone $baseQuery)->count(),
+            'active' => (clone $baseQuery)->where('carriers.usdot_status', 'like', 'ACTIVE%')->count(),
+            'power_units' => (int) (clone $baseQuery)->sum('carriers.power_units'),
+            'drivers' => (int) (clone $baseQuery)->sum('carriers.drivers'),
+            'max_saved' => $company->effectiveMaxSavedCarriers(),
+        ];
+
         $query = $company->savedCarriers()
             ->wherePivot('is_saved', true)
             ->with('latestSnapshot');
@@ -39,7 +49,16 @@ class CarrierController extends Controller
         }
 
         if ($status = $request->query('status')) {
-            $query->where('carriers.usdot_status', 'like', "%{$status}%");
+            if (strtolower($status) === 'active') {
+                $query->where('carriers.usdot_status', 'like', 'ACTIVE%');
+            } elseif (strtolower($status) === 'inactive') {
+                $query->where(function ($q) {
+                    $q->whereNull('carriers.usdot_status')
+                        ->orWhere('carriers.usdot_status', 'not like', 'ACTIVE%');
+                });
+            } else {
+                $query->where('carriers.usdot_status', 'like', "%{$status}%");
+            }
         }
 
         if ($rating = $request->query('rating')) {
@@ -70,7 +89,7 @@ class CarrierController extends Controller
         $carriers = $query->paginate(20)->withQueryString();
         $lists = $company->carrierLists()->orderBy('name')->get();
 
-        return view('carrier.index', compact('company', 'carriers', 'lists'));
+        return view('carrier.index', compact('company', 'carriers', 'lists', 'carrierStats'));
     }
 
     public function show(Request $request, Carrier $carrier): View
