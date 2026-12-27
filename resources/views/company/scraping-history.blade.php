@@ -19,78 +19,7 @@
     ])->values();
 @endphp
 
-<div x-data="{
-    stats: @js($jobStats),
-    jobs: @js($initialJobs),
-    hasFilters: {{ request()->hasAny(['q', 'status']) ? 'true' : 'false' }},
-    polling: false,
-    processingQueue: false,
-    pollTimer: null,
-    get doneCount() {
-        return (this.stats.completed || 0) + (this.stats.failed || 0);
-    },
-    get progressPct() {
-        const total = Math.max(1, this.stats.total || 0);
-        return Math.min(100, Math.round((this.doneCount / total) * 100));
-    },
-    init() {
-        if ((this.stats.queued || 0) > 0 && !this.hasFilters) {
-            this.startPolling();
-            this.triggerQueueRunner();
-        }
-    },
-    startPolling() {
-        if (this.pollTimer) return;
-        this.pollTimer = setInterval(() => {
-            this.fetchLatest();
-            if ((this.stats.queued || 0) > 0) {
-                this.triggerQueueRunner();
-            }
-        }, 3000);
-    },
-    async triggerQueueRunner() {
-        if (this.processingQueue || (this.stats.queued || 0) === 0) return;
-        this.processingQueue = true;
-        try {
-            const res = await fetch('{{ route('company.scraping-history.process') }}', {
-                method: 'POST',
-                headers: {
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-                }
-            });
-            if (res.ok) {
-                const data = await res.json();
-                if (data.stats) this.stats = data.stats;
-                if (data.jobs) this.jobs = data.jobs;
-            }
-        } catch (e) {
-            // ignore transient network error
-        } finally {
-            this.processingQueue = false;
-        }
-    },
-    async fetchLatest() {
-        if (this.polling) return;
-        this.polling = true;
-        try {
-            const res = await fetch('{{ route('company.scraping-history.poll') }}', { headers: { 'Accept': 'application/json' } });
-            if (res.ok) {
-                const data = await res.json();
-                this.stats = data.stats;
-                this.jobs = data.jobs;
-                if ((this.stats.queued || 0) === 0 && this.pollTimer) {
-                    clearInterval(this.pollTimer);
-                    this.pollTimer = null;
-                }
-            }
-        } catch (e) {
-            // ignore transient network error
-        } finally {
-            this.polling = false;
-        }
-    }
-}">
+<div x-data="scrapingHistoryState()">
     {{-- Page Title & Action Strip --}}
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
@@ -286,4 +215,83 @@
         @endif
     </div>
 </div>
+
+<script>
+function scrapingHistoryState() {
+    return {
+        stats: @json($jobStats),
+        jobs: @json($initialJobs),
+        hasFilters: {{ request()->hasAny(['q', 'status']) ? 'true' : 'false' }},
+        polling: false,
+        processingQueue: false,
+        pollTimer: null,
+        get doneCount() {
+            return (this.stats.completed || 0) + (this.stats.failed || 0);
+        },
+        get progressPct() {
+            const total = Math.max(1, this.stats.total || 0);
+            return Math.min(100, Math.round((this.doneCount / total) * 100));
+        },
+        init() {
+            if ((this.stats.queued || 0) > 0 && !this.hasFilters) {
+                this.startPolling();
+                this.triggerQueueRunner();
+            }
+        },
+        startPolling() {
+            if (this.pollTimer) return;
+            this.pollTimer = setInterval(() => {
+                this.fetchLatest();
+                if ((this.stats.queued || 0) > 0) {
+                    this.triggerQueueRunner();
+                }
+            }, 3000);
+        },
+        async triggerQueueRunner() {
+            if (this.processingQueue || (this.stats.queued || 0) === 0) return;
+            this.processingQueue = true;
+            try {
+                const res = await fetch('{{ route('company.scraping-history.process') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    }
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.stats) this.stats = data.stats;
+                    if (data.jobs) this.jobs = data.jobs;
+                }
+            } catch (e) {
+                // ignore transient network error
+            } finally {
+                this.processingQueue = false;
+            }
+        },
+        async fetchLatest() {
+            if (this.polling) return;
+            this.polling = true;
+            try {
+                const res = await fetch('{{ route('company.scraping-history.poll') }}', {
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    this.stats = data.stats;
+                    this.jobs = data.jobs;
+                    if ((this.stats.queued || 0) === 0 && this.pollTimer) {
+                        clearInterval(this.pollTimer);
+                        this.pollTimer = null;
+                    }
+                }
+            } catch (e) {
+                // ignore transient network error
+            } finally {
+                this.polling = false;
+            }
+        }
+    };
+}
+</script>
 @endsection
