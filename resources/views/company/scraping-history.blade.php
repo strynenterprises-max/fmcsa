@@ -176,10 +176,18 @@
                             </td>
                             <td>
                                 <template x-if="job.carrier_url">
-                                    <a :href="job.carrier_url" class="text-navy fw-semibold text-decoration-none" x-text="job.carrier_name"></a>
+                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                        <a :href="job.carrier_url" class="text-navy fw-semibold text-decoration-none" x-text="job.carrier_name"></a>
+                                        <a :href="job.carrier_url" class="shadcn-btn-outline btn-sm py-0 px-2 text-decoration-none flex-shrink-0" style="font-size: 0.7rem;">View</a>
+                                    </div>
                                 </template>
                                 <template x-if="!job.carrier_url">
-                                    <span class="text-muted-ui" x-text="job.error_message || (job.status === 'pending' || job.status === 'processing' ? 'Waiting for SAFER...' : '—')"></span>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <template x-if="job.error_code">
+                                            <span class="badge rounded-1 flex-shrink-0" style="background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; font-size: 0.66rem;" x-text="job.error_code"></span>
+                                        </template>
+                                        <span class="text-muted-ui text-truncate" style="max-width: 280px;" :title="job.error_message" x-text="job.error_message || (job.status === 'pending' || job.status === 'processing' ? 'Waiting for SAFER...' : '—')"></span>
+                                    </div>
                                 </template>
                             </td>
                             <td class="text-muted-ui" x-text="job.user_name"></td>
@@ -210,7 +218,7 @@
 
         @if ($jobs->hasPages())
             <div class="px-4 py-3 border-top bg-white" style="border-color: var(--ui-border) !important;">
-                {{ $jobs->links() }}
+                {{ $jobs->onEachSide(1)->links() }}
             </div>
         @endif
     </div>

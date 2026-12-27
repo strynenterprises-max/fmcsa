@@ -167,6 +167,30 @@
         .text-navy { color: var(--ui-primary) !important; }
         .text-accent { color: var(--ui-accent) !important; }
         [x-cloak] { display: none !important; }
+
+        .pagination {
+            --bs-pagination-font-size: 0.8rem;
+            --bs-pagination-color: var(--ui-text-muted);
+            --bs-pagination-bg: #FFFFFF;
+            --bs-pagination-border-color: var(--ui-border);
+            --bs-pagination-border-radius: 7px;
+            --bs-pagination-hover-color: var(--ui-primary);
+            --bs-pagination-hover-bg: var(--ui-muted);
+            --bs-pagination-hover-border-color: var(--ui-border);
+            --bs-pagination-active-color: #FFFFFF;
+            --bs-pagination-active-bg: var(--ui-primary);
+            --bs-pagination-active-border-color: var(--ui-primary);
+            --bs-pagination-disabled-color: #94A3B8;
+            --bs-pagination-disabled-bg: #FFFFFF;
+            --bs-pagination-disabled-border-color: var(--ui-border);
+            gap: 4px;
+            margin-bottom: 0;
+        }
+        .pagination .page-link {
+            border-radius: 7px !important;
+            padding: 0.32rem 0.65rem;
+            font-weight: 500;
+        }
     </style>
 </head>
 @php
