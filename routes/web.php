@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminBillingController;
 use App\Http\Controllers\Admin\AdminCompanyController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminOperationsController;
 use App\Http\Controllers\Admin\AdminPlanController;
 use App\Http\Controllers\Admin\AdminProxyController;
+use App\Http\Controllers\Admin\BillingCronController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\VerificationController;
@@ -12,6 +14,7 @@ use App\Http\Controllers\Carrier\CarrierController;
 use App\Http\Controllers\Carrier\CarrierListController;
 use App\Http\Controllers\Carrier\CarrierSearchController;
 use App\Http\Controllers\Carrier\ExportController;
+use App\Http\Controllers\Company\BillingController;
 use App\Http\Controllers\Company\CompanySettingsController;
 use App\Http\Controllers\Company\DashboardController;
 use App\Http\Controllers\Company\SubscriptionController;
@@ -100,6 +103,11 @@ Route::prefix('app')->name('company.')->middleware(['auth', 'company.access'])->
         Route::put('/team/{membership}', [TeamController::class, 'update'])->name('team.update');
         Route::delete('/team/{membership}', [TeamController::class, 'destroy'])->name('team.destroy');
 
+        Route::get('/billing', [BillingController::class, 'index'])->name('billing.index');
+        Route::get('/billing/invoices/{invoice}', [BillingController::class, 'showInvoice'])->name('billing.invoices.show');
+        Route::get('/billing/invoices/{invoice}/pdf', [BillingController::class, 'downloadPdf'])->name('billing.invoices.pdf');
+        Route::put('/billing/spending-limit', [BillingController::class, 'updateSpendingLimit'])->name('billing.spending-limit');
+
         Route::get('/subscription', [SubscriptionController::class, 'index'])->name('subscription.index');
         Route::post('/subscription/change-plan', [SubscriptionController::class, 'changePlan'])->name('subscription.change-plan');
 
@@ -146,4 +154,23 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'super_admin'])->gro
     Route::put('/settings', [AdminOperationsController::class, 'updateSettings'])->name('settings.update');
     Route::get('/audit-logs', [AdminOperationsController::class, 'auditLogs'])->name('audit-logs');
     Route::get('/audit-logs/export', [AdminOperationsController::class, 'exportAuditLogs'])->name('audit-logs.export');
+
+    // Usage-Based Billing Management
+    Route::get('/billing', [AdminBillingController::class, 'index'])->name('billing.index');
+    Route::put('/billing/settings', [AdminBillingController::class, 'updateSettings'])->name('billing.settings.update');
+    Route::post('/billing/generate-invoices', [AdminBillingController::class, 'generateInvoices'])->name('billing.generate-invoices');
+    Route::get('/billing/export', [AdminBillingController::class, 'export'])->name('billing.export');
+    Route::get('/billing/companies/{company}', [AdminBillingController::class, 'showCompany'])->name('billing.companies.show');
+    Route::put('/billing/companies/{company}/limits', [AdminBillingController::class, 'updateCompanyLimits'])->name('billing.companies.limits');
+    Route::post('/billing/companies/{company}/suspend', [AdminBillingController::class, 'suspendCompanyBilling'])->name('billing.companies.suspend');
+    Route::post('/billing/companies/{company}/activate', [AdminBillingController::class, 'activateCompanyBilling'])->name('billing.companies.activate');
+    Route::post('/billing/companies/{company}/adjustments', [AdminBillingController::class, 'recordAdjustment'])->name('billing.companies.adjustments');
+    Route::get('/billing/invoices/{invoice}', [AdminBillingController::class, 'showInvoice'])->name('billing.invoices.show');
+    Route::get('/billing/invoices/{invoice}/pdf', [AdminBillingController::class, 'downloadPdf'])->name('billing.invoices.pdf');
+    Route::post('/billing/invoices/{invoice}/issue', [AdminBillingController::class, 'issueInvoice'])->name('billing.invoices.issue');
+    Route::post('/billing/invoices/{invoice}/payments', [AdminBillingController::class, 'recordPayment'])->name('billing.invoices.payments');
 });
+
+// Authenticated Scheduled Billing Endpoint (for shared hosting external cron)
+Route::post('/billing/cron/generate-invoices', [BillingCronController::class, 'generateInvoices'])
+    ->name('billing.cron.generate');

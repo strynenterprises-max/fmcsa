@@ -4,18 +4,20 @@ namespace App\Http\Controllers\Company;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Services\Billing\BillingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, BillingService $billingService): View
     {
         /** @var Company $company */
         $company = $request->attributes->get('company');
         $usage = $company->currentMonthUsage();
         $subscription = $company->activeSubscription();
+        $billingSummary = $billingService->currentMonthSummary($company);
 
         $savedCarriersCount = $company->companyCarriers()->where('is_saved', true)->count();
         $listsCount = $company->carrierLists()->count();
@@ -59,7 +61,8 @@ class DashboardController extends Controller
             'recentJobs',
             'recentCarriers',
             'jobStats',
-            'chartSeries'
+            'chartSeries',
+            'billingSummary'
         ));
     }
 

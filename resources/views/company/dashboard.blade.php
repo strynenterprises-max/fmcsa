@@ -14,7 +14,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h1 class="h5 fw-bold text-navy mb-1">Workspace Overview</h1>
-        <p class="text-muted-ui small mb-0">{{ $company->name }} &middot; {{ $subscription?->plan?->name ?? 'No Plan' }} ({{ ucfirst($subscription?->status ?? 'inactive') }})</p>
+        <p class="text-muted-ui small mb-0">{{ $company->name }} &middot; Monthly Postpaid (${{ $billingSummary['rate_per_collection'] }}/collection)</p>
     </div>
     <div class="d-flex align-items-center gap-2">
         <a href="{{ route('company.exports.index') }}" class="shadcn-btn-outline text-decoration-none d-inline-flex align-items-center gap-2">
@@ -102,12 +102,12 @@
             <div class="col-sm-6">
                 <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
                     <div class="d-flex justify-content-between align-items-center text-muted-ui small">
-                        <span>Monthly Searches</span>
-                        <i class="bi bi-search"></i>
+                        <span>Current Month Usage</span>
+                        <i class="bi bi-receipt"></i>
                     </div>
-                    <div class="fs-3 fw-bold text-navy tabular-nums my-2">{{ $usage->searches_count }} <span class="fs-6 text-muted-ui fw-normal">/ {{ $searchLimit }}</span></div>
+                    <div class="fs-3 fw-bold text-navy tabular-nums my-2">${{ $billingSummary['accumulated_charges'] }}</div>
                     <div class="d-flex justify-content-between align-items-center" style="font-size: 0.76rem;">
-                        <span class="text-accent fw-medium tabular-nums">{{ $searchRemaining }} credits left</span>
+                        <span class="text-accent fw-medium tabular-nums">{{ number_format($billingSummary['collections_count']) }} collections @ ${{ $billingSummary['rate_per_collection'] }}</span>
                         <a href="{{ route('company.search') }}" class="text-muted-ui text-decoration-none">New search &#8599;</a>
                     </div>
                 </div>
@@ -190,11 +190,11 @@
         <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100">
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                 <div>
-                    <div class="fw-semibold text-navy">Workspace Capacity &amp; Plan</div>
-                    <div class="text-muted-ui small">Current billing cycle usage and concurrency limits</div>
+                    <div class="fw-semibold text-navy">Current Month Billing &amp; Usage</div>
+                    <div class="text-muted-ui small">{{ $billingSummary['billing_cycle_label'] }} &middot; Next invoice {{ $billingSummary['next_invoice_date'] }}</div>
                 </div>
                 @if (auth()->user()->isCompanyAdmin($company))
-                    <a href="{{ route('company.subscription.index') }}" class="shadcn-btn-outline text-decoration-none">Manage Plan</a>
+                    <a href="{{ route('company.billing.index') }}" class="shadcn-btn-outline text-decoration-none">Billing &amp; Invoices</a>
                 @endif
             </div>
 
@@ -202,30 +202,30 @@
                 <div class="row g-3">
                     <div class="col-6 col-md-3">
                         <div class="bg-white rounded-2 p-3 border h-100" style="border-color: var(--ui-border) !important;">
-                            <div class="text-muted-ui small">Plan</div>
-                            <div class="fw-bold text-navy mt-1">{{ $subscription?->plan?->name ?? 'None' }}</div>
-                            <div class="text-accent" style="font-size: 0.72rem;">{{ ucfirst($subscription?->status ?? 'inactive') }}</div>
+                            <div class="text-muted-ui small">Collections</div>
+                            <div class="fs-5 fw-bold text-navy tabular-nums mt-1">{{ number_format($billingSummary['collections_count']) }}</div>
+                            <div class="text-accent" style="font-size: 0.72rem;">${{ $billingSummary['rate_per_collection'] }}/each</div>
                         </div>
                     </div>
                     <div class="col-6 col-md-3">
                         <div class="bg-white rounded-2 p-3 border h-100" style="border-color: var(--ui-border) !important;">
-                            <div class="text-muted-ui small">Refreshes</div>
-                            <div class="fs-5 fw-bold text-navy tabular-nums">{{ $usage->refreshes_count }}</div>
-                            <div class="text-muted-ui" style="font-size: 0.72rem;">This month</div>
+                            <div class="text-muted-ui small">Est. Month-End</div>
+                            <div class="fs-5 fw-bold text-navy tabular-nums mt-1">${{ $billingSummary['estimated_month_end_invoice'] }}</div>
+                            <div class="text-muted-ui" style="font-size: 0.72rem;">{{ $billingSummary['currency'] }} postpaid</div>
                         </div>
                     </div>
                     <div class="col-6 col-md-3">
                         <div class="bg-white rounded-2 p-3 border h-100" style="border-color: var(--ui-border) !important;">
-                            <div class="text-muted-ui small">Concurrency</div>
-                            <div class="fs-5 fw-bold text-navy tabular-nums">{{ $company->effectiveMaxConcurrentJobs() }}</div>
-                            <div class="text-muted-ui" style="font-size: 0.72rem;">Parallel jobs</div>
+                            <div class="text-muted-ui small">Outstanding</div>
+                            <div class="fs-5 fw-bold text-navy tabular-nums mt-1">${{ $billingSummary['outstanding_balance'] }}</div>
+                            <div class="{{ $billingSummary['overdue_count'] > 0 ? 'text-danger fw-semibold' : 'text-muted-ui' }}" style="font-size: 0.72rem;">{{ $billingSummary['payment_status'] }}</div>
                         </div>
                     </div>
                     <div class="col-6 col-md-3">
                         <div class="bg-white rounded-2 p-3 border h-100" style="border-color: var(--ui-border) !important;">
-                            <div class="text-muted-ui small">Bulk Export</div>
-                            <div class="fw-bold text-navy mt-1">{{ $subscription?->plan?->bulk_export_allowed ? 'Enabled' : 'Single Only' }}</div>
-                            <div class="text-muted-ui" style="font-size: 0.72rem;">XLSX &amp; CSV</div>
+                            <div class="text-muted-ui small">Spending Cap</div>
+                            <div class="fw-bold text-navy tabular-nums mt-1">{{ $billingSummary['spending_limit'] ? '$'.$billingSummary['spending_limit'] : 'Unlimited' }}</div>
+                            <div class="text-muted-ui" style="font-size: 0.72rem;">{{ $billingSummary['spending_limit_percent'] !== null ? $billingSummary['spending_limit_percent'].'% used' : 'No hard cap' }}</div>
                         </div>
                     </div>
                 </div>

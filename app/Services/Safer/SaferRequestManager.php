@@ -8,6 +8,7 @@ use App\Models\PlatformSetting;
 use App\Models\ProxySetting;
 use App\Models\ScrapingJob;
 use App\Models\ScrapingLog;
+use App\Services\Billing\BillingService;
 use App\Services\Proxy\ProxyManager;
 use App\Services\Subscription\QuotaService;
 use Composer\CaBundle\CaBundle;
@@ -24,6 +25,7 @@ class SaferRequestManager
         protected CarrierDataNormalizer $normalizer,
         protected ProxyManager $proxyManager,
         protected QuotaService $quotaService,
+        protected BillingService $billingService,
     ) {}
 
     public function execute(ScrapingJob $job): ScrapingJob
@@ -77,6 +79,7 @@ class SaferRequestManager
             ]);
 
             $this->quotaService->recordSearchAttempt($job->company, true, $job->is_refresh);
+            $this->billingService->recordBillableCollection($job, $carrier);
 
             $this->log($job, 'info', 'job.completed', "Collected snapshot #{$snapshot->id} for USDOT {$carrier->usdot_number}.", [
                 'carrier_id' => $carrier->id,
@@ -234,6 +237,7 @@ class SaferRequestManager
                 ]);
 
                 $this->quotaService->recordSearchAttempt($job->company, true, $job->is_refresh);
+            $this->billingService->recordBillableCollection($job, $carrier);
                 $this->log($job, 'info', 'job.completed', "Collected snapshot #{$snapshot->id} for USDOT {$carrier->usdot_number}.", [
                     'carrier_id' => $carrier->id,
                     'snapshot_id' => $snapshot->id,

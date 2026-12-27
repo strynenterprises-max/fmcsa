@@ -119,6 +119,48 @@ class Company extends Model
         return $this->hasMany(SubscriptionInvoice::class);
     }
 
+    public function billingSetting(): HasOne
+    {
+        return $this->hasOne(CompanyBillingSetting::class);
+    }
+
+    public function getOrCreateBillingSetting(): CompanyBillingSetting
+    {
+        return $this->billingSetting()->firstOrCreate(
+            ['company_id' => $this->id],
+            [
+                'alert_threshold_80' => true,
+                'alert_threshold_100' => true,
+                'billing_status' => 'active',
+            ]
+        );
+    }
+
+    public function usageRecords(): HasMany
+    {
+        return $this->hasMany(UsageRecord::class);
+    }
+
+    public function billingInvoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function billingAdjustments(): HasMany
+    {
+        return $this->hasMany(BillingAdjustment::class);
+    }
+
+    public function billingNotifications(): HasMany
+    {
+        return $this->hasMany(BillingNotification::class);
+    }
+
     public function isSuspended(): bool
     {
         return $this->status === 'suspended';
@@ -160,7 +202,7 @@ class Company extends Model
             return (int) $this->max_users_override;
         }
 
-        return (int) ($this->activeSubscription()?->plan?->max_users ?? 1);
+        return (int) ($this->activeSubscription()?->plan?->max_users ?? 50);
     }
 
     public function effectiveMaxSavedCarriers(): int
@@ -169,7 +211,7 @@ class Company extends Model
             return (int) $this->max_saved_carriers_override;
         }
 
-        return (int) ($this->activeSubscription()?->plan?->max_saved_carriers ?? 0);
+        return (int) ($this->activeSubscription()?->plan?->max_saved_carriers ?? 100000);
     }
 
     public function effectiveMaxConcurrentJobs(): int
@@ -178,6 +220,6 @@ class Company extends Model
             return (int) $this->max_concurrent_jobs_override;
         }
 
-        return (int) ($this->activeSubscription()?->plan?->max_concurrent_jobs ?? 1);
+        return (int) ($this->activeSubscription()?->plan?->max_concurrent_jobs ?? 10);
     }
 }

@@ -422,39 +422,58 @@
     </div>
 </section>
 
-{{-- Section 7: Pricing with Monthly / Annual Toggle --}}
-<section id="pricing" class="section-space bg-white gsap-section" x-data="{ annual: false }">
+{{-- Section 7: Pay-As-You-Go Usage Pricing --}}
+<section id="pricing" class="section-space bg-white gsap-section">
     <div class="container">
         <div class="row align-items-end g-4 mb-5 gsap-header">
-            <div class="col-lg-7">
+            <div class="col-lg-8">
                 <div class="section-kicker mb-2">Pricing</div>
-                <h2 class="editorial-h2 mb-2">Simple plans for dispatch and brokerage teams.</h2>
-                <p class="text-muted-ink small mb-0">Pick a plan that fits your monthly carrier lookup volume.</p>
+                <h2 class="editorial-h2 mb-2">Pay only for what you collect.</h2>
+                <p class="text-muted-ink small mb-0">${{ $rate }} {{ $billingSetting->currency }} per successful carrier collection. No monthly subscription, no upfront commitments, and no charges for unsuccessful searches.</p>
             </div>
-            <div class="col-lg-5 text-lg-end">
-                <div class="btn-group" role="group" aria-label="Billing cycle">
-                    <button type="button" class="btn btn-sm" :class="!annual ? 'btn-editorial-dark' : 'btn-editorial-outline'" @click="annual = false">Monthly</button>
-                    <button type="button" class="btn btn-sm" :class="annual ? 'btn-editorial-dark' : 'btn-editorial-outline'" @click="annual = true">Annual</button>
-                </div>
+            <div class="col-lg-4 text-lg-end">
+                <a href="{{ route('pricing') }}" class="btn btn-editorial-outline btn-sm">View Full Pricing &amp; FAQ</a>
             </div>
         </div>
 
-        <div class="row g-4">
-            @forelse ($plans as $plan)
-                <x-landing.pricing-card
-                    :name="$plan->name"
-                    :description="$plan->description"
-                    :monthlyPrice="$plan->monthly_price"
-                    :annualPrice="$plan->annual_price"
-                    :featured="$plan->slug === 'growth'"
-                    :features="$plan->features ?? []"
-                    :ctaHref="route('register', ['plan' => $plan->slug])"
-                />
-            @empty
-                <x-landing.pricing-card name="Starter" description="For small dispatchers." :features="['Configurable monthly searches', 'Team workspace access', 'Excel and CSV export']" :ctaHref="route('register', ['plan' => 'starter'])" />
-                <x-landing.pricing-card name="Growth" description="For growing freight brokerages." :featured="true" :features="['Higher monthly search limit', 'Multiple team members', 'Bulk Excel and CSV export']" :ctaHref="route('register', ['plan' => 'growth'])" />
-                <x-landing.pricing-card name="Enterprise" description="For large dispatch and compliance teams." :features="['Custom search allowance', 'Custom team and concurrency limits', 'Custom data retention']" :ctaHref="route('register', ['plan' => 'enterprise'])" />
-            @endforelse
+        <div class="row g-4 align-items-stretch">
+            <div class="col-lg-5">
+                <div class="p-4 p-md-5 rounded-3 border h-100 d-flex flex-column justify-content-between" style="border-color: #E2E7EB; background: #F8FAFC;">
+                    <div>
+                        <div class="small fw-semibold text-uppercase mb-2" style="color: #27815C; letter-spacing: 0.06em;">Monthly Postpaid</div>
+                        <div class="display-4 fw-bold mb-2" style="color: #172536;">${{ $rate }} <span class="fs-6 fw-normal text-muted-ink">/ successful collection</span></div>
+                        <p class="small text-muted-ink mb-4">Use CARRIERNEX whenever your team needs it. Receive one transparent itemized PDF invoice at month-end.</p>
+                        <ul class="list-unstyled small d-grid gap-2 mb-4" style="color: #172536;">
+                            <li><i class="bi bi-check2 text-success me-2"></i>No mandatory monthly subscription</li>
+                            <li><i class="bi bi-check2 text-success me-2"></i>Failed &amp; invalid searches are free ($0.00)</li>
+                            <li><i class="bi bi-check2 text-success me-2"></i>Saved profile views &amp; Excel exports are free</li>
+                            <li><i class="bi bi-check2 text-success me-2"></i>Optional spending caps &amp; 80%/100% alerts</li>
+                        </ul>
+                    </div>
+                    <a href="{{ route('register') }}" class="btn btn-editorial-dark w-100">Create Free Workspace</a>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="rounded-3 border overflow-hidden h-100 bg-white" style="border-color: #E2E7EB;">
+                    <div class="px-4 py-3 border-bottom fw-semibold small" style="color: #172536; background: #F3F5F6;">Transparent Usage Estimates</div>
+                    <table class="table align-middle mb-0 small">
+                        <thead>
+                            <tr>
+                                <th class="ps-4 py-3 text-muted-ink fw-medium">Monthly Collections</th>
+                                <th class="pe-4 py-3 text-end text-muted-ink fw-medium">Estimated Month-End Bill</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ([100, 500, 1000, 5000, 10000, 25000] as $qty)
+                                <tr>
+                                    <td class="ps-4 py-3 fw-medium" style="color: #172536;">{{ number_format($qty) }} successful collections</td>
+                                    <td class="pe-4 py-3 text-end fw-bold" style="color: #172536;">${{ number_format($qty * (float) $rate, 2) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     </div>
 </section>

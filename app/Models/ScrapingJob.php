@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ScrapingJob extends Model
 {
@@ -63,5 +64,10 @@ class ScrapingJob extends Model
     public function logs(): HasMany
     {
         return $this->hasMany(ScrapingLog::class)->orderBy('created_at');
+    }
+
+    public function usageRecord(): HasOne
+    {
+        return $this->hasOne(UsageRecord::class, 'collection_job_id');
     }
 }

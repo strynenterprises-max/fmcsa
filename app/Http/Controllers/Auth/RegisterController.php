@@ -99,7 +99,10 @@ class RegisterController extends Controller
 
             $user->update(['current_company_id' => $company->id]);
 
-            $subscriptionService->assignDefaultTrial($company, $plan);
+            $company->getOrCreateBillingSetting();
+            if (Plan::where('is_active', true)->exists()) {
+                $subscriptionService->assignDefaultTrial($company, $plan);
+            }
 
             AuditLog::record('company.registered', $user->id, $company->id, $company, null, [
                 'company_name' => $company->name,

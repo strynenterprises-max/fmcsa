@@ -4,14 +4,23 @@ namespace App\Services\Subscription;
 
 use App\Models\Company;
 use App\Models\PlatformSetting;
+use App\Services\Billing\SpendingLimitService;
 
 class QuotaService
 {
+    public function __construct(
+        protected SpendingLimitService $spendingLimitService,
+    ) {}
+
     public function canPerformSearch(Company $company, bool $isRefresh = false): array
     {
-        $subscription = $company->activeSubscription();
-        if (! $subscription || ! $subscription->isValid()) {
-            return ['allowed' => false, 'reason' => 'Your company subscription is inactive or expired. Please upgrade or renew your plan.'];
+        if ($company->isSuspended()) {
+            return ['allowed' => false, 'reason' => 'Your company workspace is suspended.'];
+        }
+
+        $billingCheck = $this->spendingLimitService->canPerformBillableSearch($company);
+        if (! $billingCheck['allowed']) {
+            return $billingCheck;
         }
 
         $activeJobs = $company->scrapingJobs()
@@ -23,12 +32,15 @@ class QuotaService
             return ['allowed' => false, 'reason' => "Concurrent scraping limit ({$maxConcurrent}) reached. Please wait for active jobs to finish."];
         }
 
-        $requiresCredit = ! $isRefresh || PlatformSetting::getValue('charge_credit_on_refresh', true);
-        if ($requiresCredit) {
-            $usage = $company->currentMonthUsage();
-            $limit = $company->effectiveMonthlySearchLimit();
-            if ($usage->searches_count >= $limit) {
-                return ['allowed' => false, 'reason' => "Monthly search quota ({$limit}) reached. Please upgrade your plan or contact support."];
+        // Respect explicit Super Admin per-company monthly search override if configured
+        if ($company->max_monthly_searches_override !== null) {
+            $requiresCredit = ! $isRefresh || PlatformSetting::getValue('charge_credit_on_refresh', true);
+            if ($requiresCredit) {
+                $usage = $company->currentMonthUsage();
+                $limit = (int) $company->max_monthly_searches_override;
+                if ($usage->searches_count >= $limit) {
+                    return ['allowed' => false, 'reason' => "Monthly search limit ({$limit}) reached. Contact support to adjust your account limit."];
+                }
             }
         }
 
@@ -37,16 +49,15 @@ class QuotaService
 
     public function canSaveCarrier(Company $company): array
     {
-        $subscription = $company->activeSubscription();
-        if (! $subscription || ! $subscription->isValid()) {
-            return ['allowed' => false, 'reason' => 'Your company subscription is inactive or expired.'];
+        if ($company->isSuspended()) {
+            return ['allowed' => false, 'reason' => 'Your company workspace is suspended.'];
         }
 
         $savedCount = $company->companyCarriers()->where('is_saved', true)->count();
         $limit = $company->effectiveMaxSavedCarriers();
 
-        if ($savedCount >= $limit) {
-            return ['allowed' => false, 'reason' => "Saved carrier limit ({$limit}) reached. Upgrade your plan to save more carriers."];
+        if ($limit > 0 && $savedCount >= $limit) {
+            return ['allowed' => false, 'reason' => "Saved carrier limit ({$limit}) reached."];
         }
 
         return ['allowed' => true, 'reason' => null];
@@ -54,16 +65,15 @@ class QuotaService
 
     public function canAddUser(Company $company): array
     {
-        $subscription = $company->activeSubscription();
-        if (! $subscription || ! $subscription->isValid()) {
-            return ['allowed' => false, 'reason' => 'Your company subscription is inactive or expired.'];
+        if ($company->isSuspended()) {
+            return ['allowed' => false, 'reason' => 'Your company workspace is suspended.'];
         }
 
         $userCount = $company->memberships()->where('is_active', true)->count();
         $limit = $company->effectiveMaxUsers();
 
-        if ($userCount >= $limit) {
-            return ['allowed' => false, 'reason' => "Team member limit ({$limit}) reached for your current plan."];
+        if ($limit > 0 && $userCount >= $limit) {
+            return ['allowed' => false, 'reason' => "Team member limit ({$limit}) reached."];
         }
 
         return ['allowed' => true, 'reason' => null];
@@ -71,12 +81,16 @@ class QuotaService
 
     public function canBulkExport(Company $company): bool
     {
-        $subscription = $company->activeSubscription();
-        if (! $subscription || ! $subscription->isValid()) {
+        if ($company->isSuspended()) {
             return false;
         }
 
-        return (bool) $subscription->plan?->bulk_export_allowed;
+        $subscription = $company->activeSubscription();
+        if ($subscription && $subscription->plan) {
+            return (bool) $subscription->plan->bulk_export_allowed;
+        }
+
+        return true;
     }
 
     public function recordSearchAttempt(Company $company, bool $success, bool $isRefresh = false): void

@@ -13,3 +13,7 @@ Artisan::command('inspire', function () {
 Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=2 --sleep=0')
     ->everyMinute()
     ->withoutOverlapping(2);
+
+Schedule::command('billing:generate-monthly-invoices')
+    ->monthlyOn(1, '00:15')
+    ->withoutOverlapping();

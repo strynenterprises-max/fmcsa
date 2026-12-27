@@ -92,14 +92,15 @@ class CarrierSearchController extends Controller
 
     public function bulkSearch(
         Request $request,
-        CarrierSearch $carrierSearch
+        CarrierSearch $carrierSearch,
+        QuotaService $quotaService
     ): RedirectResponse {
         /** @var Company $company */
         $company = $request->attributes->get('company');
 
-        $subscription = $company->activeSubscription();
-        if (! $subscription || ! $subscription->isValid()) {
-            return back()->with('error', 'Your company subscription is inactive or expired. Please upgrade or renew your plan.');
+        $quota = $quotaService->canPerformSearch($company, false);
+        if (! $quota['allowed']) {
+            return back()->with('error', $quota['reason']);
         }
 
         $validated = $request->validate([
@@ -154,10 +155,12 @@ class CarrierSearchController extends Controller
             return back()->withInput()->with('error', $e->getMessage());
         }
 
-        $usage = $company->currentMonthUsage();
-        $remaining = max(0, $company->effectiveMonthlySearchLimit() - $usage->searches_count);
-        if (count($queries) > $remaining) {
-            return back()->withInput()->with('error', "Batch requires " . count($queries) . " search credits, but only {$remaining} remain in your monthly quota.");
+        if ($company->max_monthly_searches_override !== null) {
+            $usage = $company->currentMonthUsage();
+            $remaining = max(0, (int) $company->max_monthly_searches_override - $usage->searches_count);
+            if (count($queries) > $remaining) {
+                return back()->withInput()->with('error', 'Batch requires '.count($queries)." searches, but only {$remaining} remain in your monthly limit.");
+            }
         }
 
         $listId = null;

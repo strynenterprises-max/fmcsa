@@ -217,7 +217,7 @@
         { label: 'Scraping History', group: 'Operations', icon: 'bi-clock-history', url: '{{ route('company.scraping-history') }}' },
         @if ($isCompanyAdmin)
         { label: 'Team Management', group: 'Admin', icon: 'bi-people', url: '{{ route('company.team.index') }}' },
-        { label: 'Subscription & Billing', group: 'Admin', icon: 'bi-credit-card', url: '{{ route('company.subscription.index') }}' },
+        { label: 'Billing & Usage', group: 'Admin', icon: 'bi-credit-card', url: '{{ route('company.billing.index') }}' },
         { label: 'Company Settings', group: 'Admin', icon: 'bi-gear', url: '{{ route('company.settings') }}' },
         @endif
         { label: 'My Profile', group: 'Account', icon: 'bi-person-circle', url: '{{ route('company.profile') }}' }
@@ -284,8 +284,8 @@
                     <a class="shadcn-nav-link {{ request()->routeIs('company.team.*') ? 'active' : '' }}" href="{{ route('company.team.index') }}">
                         <span><i class="bi bi-people me-2"></i>Team Management</span>
                     </a>
-                    <a class="shadcn-nav-link {{ request()->routeIs('company.subscription.*') ? 'active' : '' }}" href="{{ route('company.subscription.index') }}">
-                        <span><i class="bi bi-credit-card me-2"></i>Subscription</span>
+                    <a class="shadcn-nav-link {{ request()->routeIs('company.billing.*') || request()->routeIs('company.subscription.*') ? 'active' : '' }}" href="{{ route('company.billing.index') }}">
+                        <span><i class="bi bi-credit-card me-2"></i>Billing &amp; Usage</span>
                     </a>
                     <a class="shadcn-nav-link {{ request()->routeIs('company.settings') ? 'active' : '' }}" href="{{ route('company.settings') }}">
                         <span><i class="bi bi-gear me-2"></i>Company Settings</span>
@@ -350,7 +350,7 @@
                     <a class="shadcn-nav-link {{ request()->routeIs('company.scraping-history') ? 'active' : '' }}" href="{{ route('company.scraping-history') }}"><span><i class="bi bi-clock-history me-2"></i>Scraping History</span></a>
                     @if ($isCompanyAdmin)
                         <a class="shadcn-nav-link {{ request()->routeIs('company.team.*') ? 'active' : '' }}" href="{{ route('company.team.index') }}"><span><i class="bi bi-people me-2"></i>Team Management</span></a>
-                        <a class="shadcn-nav-link {{ request()->routeIs('company.subscription.*') ? 'active' : '' }}" href="{{ route('company.subscription.index') }}"><span><i class="bi bi-credit-card me-2"></i>Subscription</span></a>
+                        <a class="shadcn-nav-link {{ request()->routeIs('company.billing.*') || request()->routeIs('company.subscription.*') ? 'active' : '' }}" href="{{ route('company.billing.index') }}"><span><i class="bi bi-credit-card me-2"></i>Billing &amp; Usage</span></a>
                         <a class="shadcn-nav-link {{ request()->routeIs('company.settings') ? 'active' : '' }}" href="{{ route('company.settings') }}"><span><i class="bi bi-gear me-2"></i>Company Settings</span></a>
                     @endif
                 </nav>

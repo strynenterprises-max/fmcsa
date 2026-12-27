@@ -178,6 +178,7 @@
         { label: 'Overview Dashboard', group: 'Dashboards', icon: 'bi-grid', url: '{{ route('admin.dashboard') }}' },
         { label: 'Manage Companies', group: 'Tenants', icon: 'bi-buildings', url: '{{ route('admin.companies.index') }}' },
         { label: 'Platform Users', group: 'Tenants', icon: 'bi-people', url: '{{ route('admin.users.index') }}' },
+        { label: 'Usage Billing & Invoices', group: 'Billing', icon: 'bi-cash-stack', url: '{{ route('admin.billing.index') }}' },
         { label: 'Subscription Plans', group: 'Billing', icon: 'bi-layers', url: '{{ route('admin.plans.index') }}' },
         { label: 'Subscriptions & Invoices', group: 'Billing', icon: 'bi-receipt', url: '{{ route('admin.subscriptions.index') }}' },
         { label: 'Central Carrier Database', group: 'Data', icon: 'bi-truck', url: '{{ route('admin.carriers.index') }}' },
@@ -234,6 +235,9 @@
                 </a>
                 <a class="shadcn-nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}" href="{{ route('admin.users.index') }}">
                     <span><i class="bi bi-people me-2"></i>Users</span>
+                </a>
+                <a class="shadcn-nav-link {{ request()->routeIs('admin.billing.*') ? 'active' : '' }}" href="{{ route('admin.billing.index') }}">
+                    <span><i class="bi bi-cash-stack me-2"></i>Usage Billing</span>
                 </a>
                 <a class="shadcn-nav-link {{ request()->routeIs('admin.plans.*') ? 'active' : '' }}" href="{{ route('admin.plans.index') }}">
                     <span><i class="bi bi-layers me-2"></i>Plans</span>
@@ -314,7 +318,10 @@
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><span><i class="bi bi-grid me-2"></i>Overview</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.companies.*') ? 'active' : '' }}" href="{{ route('admin.companies.index') }}"><span><i class="bi bi-buildings me-2"></i>Companies</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}" href="{{ route('admin.users.index') }}"><span><i class="bi bi-people me-2"></i>Users</span></a>
-                    <a class="shadcn-nav-link {{ request()->routeIs('admin.plans.*') ? 'active' : '' }}" href="{{ route('admin.plans.index') }}"><span><i class="bi bi-layers me-2"></i>Plans</span></a>
+                    <a class="shadcn-nav-link {{ request()->routeIs('admin.billing.*') ? 'active' : '' }}" href="{{ route('admin.billing.index') }}">
+                    <span><i class="bi bi-cash-stack me-2"></i>Usage Billing</span>
+                </a>
+                <a class="shadcn-nav-link {{ request()->routeIs('admin.plans.*') ? 'active' : '' }}" href="{{ route('admin.plans.index') }}"><span><i class="bi bi-layers me-2"></i>Plans</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.subscriptions.*') ? 'active' : '' }}" href="{{ route('admin.subscriptions.index') }}"><span><i class="bi bi-receipt me-2"></i>Subscriptions</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.carriers.*') ? 'active' : '' }}" href="{{ route('admin.carriers.index') }}"><span><i class="bi bi-truck me-2"></i>Carrier Database</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.scraping-jobs') ? 'active' : '' }}" href="{{ route('admin.scraping-jobs') }}"><span><i class="bi bi-cpu me-2"></i>Scraping Jobs</span></a>
