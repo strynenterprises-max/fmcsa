@@ -76,18 +76,40 @@
 </div>
 
 {{-- Two-Column Search Workspace --}}
-<div class="row g-4" x-data="{ searchType: '{{ old('search_type', 'usdot') }}', queryVal: '{{ old('search_query', '') }}', loading: false }">
+<div class="row g-4" x-data="{
+    lookupMode: '{{ old('bulk_mode') ? 'bulk' : 'single' }}',
+    searchType: '{{ old('search_type', 'usdot') }}',
+    queryVal: '{{ old('search_query', '') }}',
+    bulkMode: '{{ old('bulk_mode', 'range') }}',
+    rangeStart: '{{ old('range_start', '') }}',
+    rangeEnd: '{{ old('range_end', '') }}',
+    bulkNumbers: @js(old('bulk_numbers', '')),
+    loading: false,
+    get estimatedCount() {
+        if (this.bulkMode === 'range') {
+            const s = parseInt((this.rangeStart || '').replace(/\D/g, ''), 10);
+            const e = parseInt((this.rangeEnd || '').replace(/\D/g, ''), 10);
+            if (!isNaN(s) && !isNaN(e) && e >= s) return (e - s) + 1;
+            return 0;
+        }
+        return (this.bulkNumbers || '').split(/[\r\n,;]+/).map(v => v.trim()).filter(Boolean).length;
+    }
+}">
     <div class="col-lg-7">
         <div class="shadcn-card p-3 p-md-4 h-100">
-            <div class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom" style="border-color: var(--ui-border) !important;">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-4 border-bottom" style="border-color: var(--ui-border) !important;">
                 <div>
                     <div class="fw-semibold text-navy">Carrier Lookup</div>
-                    <div class="text-muted-ui" style="font-size: 0.74rem;">Retrieve live Company Snapshot data from FMCSA SAFER</div>
+                    <div class="text-muted-ui" style="font-size: 0.74rem;">Retrieve single snapshots or scan a range of up to 1,000 carriers</div>
                 </div>
-                <span class="badge rounded-1 fw-medium" style="background: var(--ui-accent-soft); color: var(--ui-accent);">SAFER Live</span>
+                <div class="btn-group btn-group-sm" style="background: var(--ui-muted); padding: 2px; border-radius: 7px;">
+                    <button type="button" class="btn btn-sm border-0 rounded-2 px-3 py-1" :class="lookupMode === 'single' ? 'bg-white shadow-sm fw-semibold text-navy' : 'text-muted-ui'" @click="lookupMode = 'single'" style="font-size: 0.76rem;">Single Lookup</button>
+                    <button type="button" class="btn btn-sm border-0 rounded-2 px-3 py-1" :class="lookupMode === 'bulk' ? 'bg-white shadow-sm fw-semibold text-navy' : 'text-muted-ui'" @click="lookupMode = 'bulk'" style="font-size: 0.76rem;">Bulk Range / List</button>
+                </div>
             </div>
 
-            <form method="POST" action="{{ route('company.search.submit') }}" @submit="loading = true">
+            {{-- Single Carrier Lookup Form --}}
+            <form method="POST" action="{{ route('company.search.submit') }}" x-show="lookupMode === 'single'" @submit="loading = true">
                 @csrf
                 <div class="mb-4">
                     <label class="form-label fw-semibold text-navy" style="font-size: 0.74rem;">SEARCH METHOD</label>
@@ -121,7 +143,7 @@
                         </span>
                         <input type="text" name="search_query" x-model="queryVal" class="form-control form-control-lg tabular-nums shadow-none"
                                style="border-color: var(--ui-border); font-size: 1rem;"
-                               :placeholder="searchType === 'usdot' ? 'e.g. 2519560' : 'e.g. MC-874542'" required>
+                               :placeholder="searchType === 'usdot' ? 'e.g. 2519560' : 'e.g. MC-874542'" :required="lookupMode === 'single'">
                     </div>
                     <div class="d-flex flex-wrap gap-2 mt-2 small">
                         <span class="text-muted-ui" style="font-size: 0.74rem;">Quick example:</span>
@@ -144,6 +166,78 @@
                 <button type="submit" class="btn shadcn-btn-dark w-100 py-2" style="height: 44px;" :disabled="loading">
                     <span x-show="!loading"><i class="bi bi-search me-2"></i>Retrieve Carrier Snapshot</span>
                     <span x-show="loading" x-cloak><span class="spinner-border spinner-border-sm me-2"></span>Querying FMCSA SAFER...</span>
+                </button>
+            </form>
+
+            {{-- Bulk Range / List Scan Form --}}
+            <form method="POST" action="{{ route('company.search.bulk') }}" x-show="lookupMode === 'bulk'" x-cloak @submit="loading = true">
+                @csrf
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold text-navy" style="font-size: 0.74rem;">NUMBER TYPE</label>
+                        <select name="search_type" class="form-select form-select-sm" style="border-color: var(--ui-border);" x-model="searchType">
+                            <option value="mc_mx">MC / MX Authority Number</option>
+                            <option value="usdot">USDOT Number</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold text-navy" style="font-size: 0.74rem;">BATCH INPUT MODE</label>
+                        <select name="bulk_mode" class="form-select form-select-sm" style="border-color: var(--ui-border);" x-model="bulkMode">
+                            <option value="range">Number Range (Start to End)</option>
+                            <option value="list">Paste List of Numbers</option>
+                        </select>
+                    </div>
+                </div>
+
+                {{-- Range Inputs --}}
+                <div class="row g-3 mb-3" x-show="bulkMode === 'range'">
+                    <div class="col-6">
+                        <label class="form-label fw-semibold text-navy" style="font-size: 0.74rem;">START NUMBER*</label>
+                        <input type="text" name="range_start" x-model="rangeStart" class="form-control form-control-sm tabular-nums" style="border-color: var(--ui-border);" :placeholder="searchType === 'mc_mx' ? 'e.g. MC-874500' : 'e.g. 2519500'" :required="lookupMode === 'bulk' && bulkMode === 'range'">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold text-navy" style="font-size: 0.74rem;">END NUMBER*</label>
+                        <input type="text" name="range_end" x-model="rangeEnd" class="form-control form-control-sm tabular-nums" style="border-color: var(--ui-border);" :placeholder="searchType === 'mc_mx' ? 'e.g. MC-874600' : 'e.g. 2519600'" :required="lookupMode === 'bulk' && bulkMode === 'range'">
+                    </div>
+                </div>
+
+                {{-- Paste List Input --}}
+                <div class="mb-3" x-show="bulkMode === 'list'" x-cloak>
+                    <label class="form-label fw-semibold text-navy" style="font-size: 0.74rem;">CARRIER NUMBERS (ONE PER LINE OR COMMA SEPARATED)*</label>
+                    <textarea name="bulk_numbers" x-model="bulkNumbers" rows="4" class="form-control form-control-sm tabular-nums" style="border-color: var(--ui-border);" placeholder="MC-874542&#10;MC-874543&#10;MC-874544" :required="lookupMode === 'bulk' && bulkMode === 'list'"></textarea>
+                </div>
+
+                {{-- Target List & Auto-Save --}}
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold text-navy" style="font-size: 0.74rem;">ADD TO EXISTING LIST (OPTIONAL)</label>
+                        <select name="carrier_list_id" class="form-select form-select-sm" style="border-color: var(--ui-border);">
+                            <option value="">None (Save to Database only)</option>
+                            @foreach ($lists as $list)
+                                <option value="{{ $list->id }}">{{ $list->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold text-navy" style="font-size: 0.74rem;">OR CREATE NEW LIST</label>
+                        <input type="text" name="new_list_name" class="form-control form-control-sm" style="border-color: var(--ui-border);" placeholder="e.g. MC 874500-874600 Scan">
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-2 mb-4 border d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: var(--ui-muted); border-color: var(--ui-border) !important;">
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" name="auto_save" value="1" id="autoSaveCheck" checked>
+                        <label class="form-check-label text-navy fw-medium small" for="autoSaveCheck">Auto-save found carriers</label>
+                    </div>
+                    <div class="small tabular-nums">
+                        <span class="text-muted-ui">Estimated batch:</span>
+                        <strong :class="estimatedCount > 1000 || estimatedCount > {{ $remaining }} ? 'text-danger' : 'text-accent'" x-text="estimatedCount + ' carriers'"></strong>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn shadcn-btn-dark w-100 py-2" style="height: 44px;" :disabled="loading || estimatedCount === 0 || estimatedCount > 1000">
+                    <span x-show="!loading"><i class="bi bi-layers me-2"></i>Queue Bulk Range Scan (<span x-text="estimatedCount"></span>)</span>
+                    <span x-show="loading" x-cloak><span class="spinner-border spinner-border-sm me-2"></span>Queuing Batch Jobs...</span>
                 </button>
             </form>
         </div>

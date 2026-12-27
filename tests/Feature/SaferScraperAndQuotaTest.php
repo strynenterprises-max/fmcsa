@@ -156,3 +156,31 @@ it('enforces monthly search quota server-side and logs scraping errors', functio
         ])
         ->assertSessionHas('error');
 });
+
+it('queues a bulk range scan, creates target list, and auto-saves found carriers', function () {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $company = Company::create(['name' => 'Bulk Co', 'slug' => 'bulk-co', 'status' => 'active', 'owner_id' => $user->id]);
+    CompanyUser::create(['company_id' => $company->id, 'user_id' => $user->id, 'role' => 'company_admin', 'permissions' => CompanyUser::DEFAULT_EMPLOYEE_PERMISSIONS, 'is_active' => true]);
+    $user->update(['current_company_id' => $company->id]);
+    app(SubscriptionService::class)->assignDefaultTrial($company);
+
+    Http::fake([
+        'safer.fmcsa.dot.gov/*' => Http::response(sampleSaferHtml('8', 'BULK CARRIER LLC'), 200),
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('company.search.bulk'), [
+            'search_type' => 'mc_mx',
+            'bulk_mode' => 'range',
+            'range_start' => 'MC-874540',
+            'range_end' => 'MC-874542',
+            'new_list_name' => 'MC Range Test',
+            'auto_save' => '1',
+        ])
+        ->assertRedirect(route('company.scraping-history'))
+        ->assertSessionHas('success');
+
+    expect($company->scrapingJobs()->count())->toBe(3)
+        ->and($company->carrierLists()->where('name', 'MC Range Test')->exists())->toBeTrue()
+        ->and($company->companyCarriers()->where('is_saved', true)->count())->toBe(1);
+});

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Carrier;
 use App\Http\Controllers\Controller;
 use App\Jobs\ProcessCarrierSearchJob;
 use App\Models\Carrier;
+use App\Models\CarrierList;
 use App\Models\Company;
 use App\Models\CompanyCarrier;
 use App\Models\ScrapingJob;
@@ -26,8 +27,9 @@ class CarrierSearchController extends Controller
         $recentJobs = $company->scrapingJobs()->with('carrier')->latest()->limit(10)->get();
         $savedCarriersCount = $company->companyCarriers()->where('is_saved', true)->count();
         $activeQueueCount = $company->scrapingJobs()->whereIn('status', ['pending', 'processing'])->count();
+        $lists = $company->carrierLists()->orderBy('name')->get();
 
-        return view('carrier.search', compact('company', 'usage', 'recentJobs', 'savedCarriersCount', 'activeQueueCount'));
+        return view('carrier.search', compact('company', 'usage', 'recentJobs', 'savedCarriersCount', 'activeQueueCount', 'lists'));
     }
 
     public function search(
@@ -85,6 +87,108 @@ class CarrierSearchController extends Controller
         }
 
         return back()->withInput()->with('error', $completed->error_message ?: 'Unable to retrieve carrier information from SAFER.');
+    }
+
+    public function bulkSearch(
+        Request $request,
+        CarrierSearch $carrierSearch
+    ): RedirectResponse {
+        /** @var Company $company */
+        $company = $request->attributes->get('company');
+
+        $subscription = $company->activeSubscription();
+        if (! $subscription || ! $subscription->isValid()) {
+            return back()->with('error', 'Your company subscription is inactive or expired. Please upgrade or renew your plan.');
+        }
+
+        $validated = $request->validate([
+            'search_type' => ['required', 'in:usdot,mc_mx'],
+            'bulk_mode' => ['required', 'in:range,list'],
+            'range_start' => ['required_if:bulk_mode,range', 'nullable', 'string', 'max:30'],
+            'range_end' => ['required_if:bulk_mode,range', 'nullable', 'string', 'max:30'],
+            'bulk_numbers' => ['required_if:bulk_mode,list', 'nullable', 'string', 'max:50000'],
+            'carrier_list_id' => ['nullable', 'integer'],
+            'new_list_name' => ['nullable', 'string', 'max:100'],
+            'auto_save' => ['nullable', 'boolean'],
+        ]);
+
+        $queries = [];
+
+        try {
+            if ($validated['bulk_mode'] === 'range') {
+                $startNum = (int) $carrierSearch->normalizeQuery($validated['search_type'], (string) $validated['range_start']);
+                $endNum = (int) $carrierSearch->normalizeQuery($validated['search_type'], (string) $validated['range_end']);
+
+                if ($endNum < $startNum) {
+                    return back()->withInput()->withErrors(['range_end' => 'End number must be greater than or equal to Start number.']);
+                }
+
+                $count = ($endNum - $startNum) + 1;
+                if ($count > 1000) {
+                    return back()->withInput()->withErrors(['range_end' => 'Maximum 1,000 carriers can be queued in a single range batch.']);
+                }
+
+                for ($n = $startNum; $n <= $endNum; $n++) {
+                    $queries[] = (string) $n;
+                }
+            } else {
+                $tokens = preg_split('/[\r\n,;]+/', (string) $validated['bulk_numbers']) ?: [];
+                foreach ($tokens as $token) {
+                    $token = trim($token);
+                    if ($token === '') {
+                        continue;
+                    }
+                    $queries[] = $carrierSearch->normalizeQuery($validated['search_type'], $token);
+                }
+                $queries = array_values(array_unique($queries));
+
+                if (empty($queries)) {
+                    return back()->withInput()->withErrors(['bulk_numbers' => 'Enter at least one valid carrier number.']);
+                }
+                if (count($queries) > 1000) {
+                    return back()->withInput()->withErrors(['bulk_numbers' => 'Maximum 1,000 carriers can be queued in a single batch.']);
+                }
+            }
+        } catch (\Throwable $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        $usage = $company->currentMonthUsage();
+        $remaining = max(0, $company->effectiveMonthlySearchLimit() - $usage->searches_count);
+        if (count($queries) > $remaining) {
+            return back()->withInput()->with('error', "Batch requires " . count($queries) . " search credits, but only {$remaining} remain in your monthly quota.");
+        }
+
+        $listId = null;
+        if (! empty($validated['new_list_name'])) {
+            $list = CarrierList::create([
+                'company_id' => $company->id,
+                'created_by' => $request->user()->id,
+                'name' => trim($validated['new_list_name']),
+            ]);
+            $listId = $list->id;
+        } elseif (! empty($validated['carrier_list_id'])) {
+            $list = $company->carrierLists()->findOrFail($validated['carrier_list_id']);
+            $listId = $list->id;
+        }
+
+        $autoSave = $request->boolean('auto_save', true) || $listId !== null;
+
+        foreach ($queries as $q) {
+            $job = ScrapingJob::create([
+                'company_id' => $company->id,
+                'user_id' => $request->user()->id,
+                'search_type' => $validated['search_type'],
+                'search_query' => $q,
+                'is_refresh' => false,
+                'status' => 'pending',
+            ]);
+
+            ProcessCarrierSearchJob::dispatch($job, $listId, $autoSave);
+        }
+
+        return redirect()->route('company.scraping-history')
+            ->with('success', count($queries) . ' carrier lookups queued for background collection.');
     }
 
     public function refresh(

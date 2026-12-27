@@ -53,6 +53,7 @@ Route::prefix('app')->name('company.')->middleware(['auth', 'company.access'])->
     Route::middleware('company.permission:search')->group(function () {
         Route::get('/search', [CarrierSearchController::class, 'index'])->name('search');
         Route::post('/search', [CarrierSearchController::class, 'search'])->name('search.submit');
+        Route::post('/search/bulk', [CarrierSearchController::class, 'bulkSearch'])->name('search.bulk');
         Route::post('/carriers/{carrier}/refresh', [CarrierSearchController::class, 'refresh'])->name('carriers.refresh');
         Route::get('/jobs/{job}/status', [CarrierSearchController::class, 'jobStatus'])->name('jobs.status');
     });
