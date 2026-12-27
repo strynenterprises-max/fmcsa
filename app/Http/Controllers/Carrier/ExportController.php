@@ -20,10 +20,31 @@ class ExportController extends Controller
     {
         /** @var Company $company */
         $company = $request->attributes->get('company');
-        $exports = $company->exportJobs()->with('user')->latest()->paginate(20);
+
+        $baseQuery = $company->exportJobs();
+        $exportStats = [
+            'total' => (clone $baseQuery)->count(),
+            'completed' => (clone $baseQuery)->where('status', 'completed')->count(),
+            'total_rows' => (int) (clone $baseQuery)->where('status', 'completed')->sum('row_count'),
+            'saved_carriers' => $company->savedCarriers()->wherePivot('is_saved', true)->count(),
+        ];
+
+        $query = $company->exportJobs()->with('user')->latest();
+
+        if ($format = $request->query('format')) {
+            if (in_array(strtolower($format), ['xlsx', 'csv'], true)) {
+                $query->where('format', strtolower($format));
+            }
+        }
+
+        if ($search = trim((string) $request->query('q'))) {
+            $query->where('file_name', 'like', "%{$search}%");
+        }
+
+        $exports = $query->paginate(20)->withQueryString();
         $availableColumns = CarrierExporter::AVAILABLE_COLUMNS;
 
-        return view('carrier.exports.index', compact('company', 'exports', 'availableColumns'));
+        return view('carrier.exports.index', compact('company', 'exports', 'availableColumns', 'exportStats'));
     }
 
     public function store(Request $request, CarrierExporter $exporter, QuotaService $quotaService): RedirectResponse|BinaryFileResponse
