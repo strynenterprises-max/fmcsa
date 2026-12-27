@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AdminCompanyController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminOperationsController;
 use App\Http\Controllers\Admin\AdminProxyController;
+use App\Http\Controllers\Admin\AdminSystemController;
 use App\Http\Controllers\Admin\BillingCronController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
@@ -116,6 +117,7 @@ Route::prefix('app')->name('company.')->middleware(['auth', 'company.access'])->
 // Super Admin Dashboard
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'super_admin'])->group(function () {
     Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/analytics', [AdminSystemController::class, 'analytics'])->name('analytics');
     Route::get('/export', [AdminDashboardController::class, 'export'])->name('export');
 
     Route::get('/companies', [AdminCompanyController::class, 'index'])->name('companies.index');
@@ -125,6 +127,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'super_admin'])->gro
     Route::post('/companies/{company}/activate', [AdminCompanyController::class, 'activate'])->name('companies.activate');
     Route::put('/companies/{company}/limits', [AdminCompanyController::class, 'updateLimits'])->name('companies.limits');
     Route::delete('/companies/{company}', [AdminCompanyController::class, 'destroy'])->name('companies.destroy');
+    Route::get('/roles', [AdminSystemController::class, 'roles'])->name('roles');
 
     Route::get('/proxies', [AdminProxyController::class, 'index'])->name('proxies.index');
     Route::post('/proxies', [AdminProxyController::class, 'store'])->name('proxies.store');
@@ -140,6 +143,14 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'super_admin'])->gro
     Route::get('/scraping-jobs', [AdminOperationsController::class, 'scrapingJobs'])->name('scraping-jobs');
     Route::get('/scraping-logs', [AdminOperationsController::class, 'scrapingLogs'])->name('scraping-logs');
     Route::get('/scraping-logs/export', [AdminOperationsController::class, 'exportScrapingLogs'])->name('scraping-logs.export');
+    Route::get('/data-refresh', [AdminSystemController::class, 'dataRefresh'])->name('data-refresh');
+    Route::post('/data-refresh/{carrier}', [AdminSystemController::class, 'triggerRefresh'])->name('data-refresh.trigger');
+    Route::get('/monitoring', [AdminSystemController::class, 'monitoring'])->name('monitoring');
+    Route::get('/notifications', [AdminSystemController::class, 'notifications'])->name('notifications');
+    Route::put('/notifications/banner', [AdminSystemController::class, 'updateBanner'])->name('notifications.banner');
+    Route::get('/support-tickets', [AdminSystemController::class, 'supportTickets'])->name('support-tickets.index');
+    Route::get('/support-tickets/{ticket}', [AdminSystemController::class, 'showSupportTicket'])->name('support-tickets.show');
+    Route::post('/support-tickets/{ticket}/reply', [AdminSystemController::class, 'replySupportTicket'])->name('support-tickets.reply');
     Route::get('/settings', [AdminOperationsController::class, 'settings'])->name('settings');
     Route::put('/settings', [AdminOperationsController::class, 'updateSettings'])->name('settings.update');
     Route::get('/audit-logs', [AdminOperationsController::class, 'auditLogs'])->name('audit-logs');
@@ -147,7 +158,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'super_admin'])->gro
 
     // Usage-Based Billing Management
     Route::get('/billing', [AdminBillingController::class, 'index'])->name('billing.index');
+    Route::get('/billing/usage', [AdminBillingController::class, 'usageRecords'])->name('billing.usage.index');
     Route::get('/billing/invoices', [AdminBillingController::class, 'invoices'])->name('billing.invoices.index');
+    Route::get('/billing/payments', [AdminBillingController::class, 'payments'])->name('billing.payments.index');
     Route::get('/billing/settings', [AdminBillingController::class, 'settings'])->name('billing.settings.index');
     Route::put('/billing/settings', [AdminBillingController::class, 'updateSettings'])->name('billing.settings.update');
     Route::post('/billing/generate-invoices', [AdminBillingController::class, 'generateInvoices'])->name('billing.generate-invoices');

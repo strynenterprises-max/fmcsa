@@ -179,6 +179,61 @@ class AdminBillingController extends Controller
         return view('admin.billing.settings', compact('setting', 'recentChanges'));
     }
 
+    public function usageRecords(Request $request): View
+    {
+        $usageStats = [
+            'total_records' => UsageRecord::where('status', '!=', 'void')->count(),
+            'unbilled_usd' => Money::formatDecimal(Money::toMicro((string) UsageRecord::where('status', 'unbilled')->sum('total_amount')), 2),
+            'invoiced_usd' => Money::formatDecimal(Money::toMicro((string) UsageRecord::where('status', 'invoiced')->sum('total_amount')), 2),
+            'current_month_count' => UsageRecord::where('billing_period', now()->format('Y-m'))->where('status', '!=', 'void')->count(),
+        ];
+
+        $query = UsageRecord::with(['company', 'user', 'carrier', 'invoice'])->latest('created_at');
+
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+        if ($period = trim((string) $request->query('period'))) {
+            $query->where('billing_period', $period);
+        }
+        if ($q = trim((string) $request->query('q'))) {
+            $query->where(function ($sub) use ($q) {
+                $sub->whereHas('company', fn ($c) => $c->where('name', 'like', "%{$q}%"))
+                    ->orWhereHas('carrier', fn ($c) => $c->where('legal_name', 'like', "%{$q}%")->orWhere('usdot_number', 'like', "%{$q}%"));
+            });
+        }
+
+        $records = $query->paginate(25)->withQueryString();
+
+        return view('admin.billing.usage', compact('usageStats', 'records'));
+    }
+
+    public function payments(Request $request): View
+    {
+        $paymentStats = [
+            'total_count' => Payment::where('status', 'completed')->count(),
+            'total_collected' => Money::formatDecimal(Money::toMicro((string) Payment::where('status', 'completed')->sum('amount')), 2),
+            'month_collected' => Money::formatDecimal(Money::toMicro((string) Payment::where('status', 'completed')->whereYear('payment_date', now()->year)->whereMonth('payment_date', now()->month)->sum('amount')), 2),
+            'pending_receivables' => Money::formatDecimal(Money::toMicro((string) Invoice::whereIn('status', ['issued', 'partially_paid', 'overdue'])->sum('outstanding_balance')), 2),
+        ];
+
+        $query = Payment::with(['company', 'invoice', 'recordedByUser'])->latest('payment_date')->latest('id');
+
+        if ($method = $request->query('method')) {
+            $query->where('payment_method', $method);
+        }
+        if ($q = trim((string) $request->query('q'))) {
+            $query->where(function ($sub) use ($q) {
+                $sub->where('payment_reference', 'like', "%{$q}%")
+                    ->orWhereHas('company', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+            });
+        }
+
+        $payments = $query->paginate(25)->withQueryString();
+
+        return view('admin.billing.payments', compact('paymentStats', 'payments'));
+    }
+
     public function showCompany(Company $company, BillingService $billingService): View
     {
         $summary = $billingService->currentMonthSummary($company);
