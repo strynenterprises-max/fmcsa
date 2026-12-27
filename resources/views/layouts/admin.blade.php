@@ -228,7 +228,7 @@
                 </a>
 
                 {{-- Tenants Category Dropdown --}}
-                <div x-data="{ open: {{ request()->routeIs('admin.companies.*') || request()->routeIs('admin.users.*') ? 'true' : 'false' }} }" class="mt-1">
+                <div x-data="{ open: true }" class="mt-1">
                     <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
                         <span><i class="bi bi-buildings me-2"></i>Tenants</span>
                         <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
@@ -240,7 +240,7 @@
                 </div>
 
                 {{-- Billing & Revenue Category Dropdown --}}
-                <div x-data="{ open: {{ request()->routeIs('admin.billing.*') ? 'true' : 'false' }} }" class="mt-1">
+                <div x-data="{ open: true }" class="mt-1">
                     <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
                         <span><i class="bi bi-cash-stack me-2"></i>Billing &amp; Revenue</span>
                         <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
@@ -253,7 +253,7 @@
                 </div>
 
                 {{-- SAFER & Scraping Category Dropdown --}}
-                <div x-data="{ open: {{ request()->routeIs('admin.carriers.*') || request()->routeIs('admin.scraping-*') || request()->routeIs('admin.proxies.*') ? 'true' : 'false' }} }" class="mt-1">
+                <div x-data="{ open: true }" class="mt-1">
                     <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
                         <span><i class="bi bi-cpu me-2"></i>SAFER &amp; Scraping</span>
                         <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
@@ -267,7 +267,7 @@
                 </div>
 
                 {{-- Platform Category Dropdown --}}
-                <div x-data="{ open: {{ request()->routeIs('admin.settings') || request()->routeIs('admin.audit-logs') ? 'true' : 'false' }} }" class="mt-1">
+                <div x-data="{ open: true }" class="mt-1">
                     <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
                         <span><i class="bi bi-sliders me-2"></i>Platform</span>
                         <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>

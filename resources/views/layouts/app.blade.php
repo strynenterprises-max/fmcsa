@@ -263,7 +263,7 @@
                 </a>
 
                 {{-- Carrier Intelligence Category Dropdown --}}
-                <div x-data="{ open: {{ request()->routeIs('company.search*') || request()->routeIs('company.carriers.*') || request()->routeIs('company.lists.*') ? 'true' : 'false' }} }" class="mt-1">
+                <div x-data="{ open: true }" class="mt-1">
                     <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
                         <span><i class="bi bi-database me-2"></i>Carrier Intelligence</span>
                         <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
@@ -276,7 +276,7 @@
                 </div>
 
                 {{-- Operations Category Dropdown --}}
-                <div x-data="{ open: {{ request()->routeIs('company.exports.*') || request()->routeIs('company.scraping-history') ? 'true' : 'false' }} }" class="mt-1">
+                <div x-data="{ open: true }" class="mt-1">
                     <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
                         <span><i class="bi bi-clock-history me-2"></i>Operations</span>
                         <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
@@ -289,7 +289,7 @@
 
                 @if ($isCompanyAdmin)
                     {{-- Billing & Usage Category Dropdown --}}
-                    <div x-data="{ open: {{ request()->routeIs('company.billing.*') ? 'true' : 'false' }} }" class="mt-1">
+                    <div x-data="{ open: true }" class="mt-1">
                         <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
                             <span><i class="bi bi-credit-card me-2"></i>Billing &amp; Usage</span>
                             <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
@@ -302,7 +302,7 @@
                     </div>
 
                     {{-- Administration Category Dropdown --}}
-                    <div x-data="{ open: {{ request()->routeIs('company.team.*') || request()->routeIs('company.settings') ? 'true' : 'false' }} }" class="mt-1">
+                    <div x-data="{ open: true }" class="mt-1">
                         <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
                             <span><i class="bi bi-gear me-2"></i>Administration</span>
                             <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
