@@ -54,6 +54,24 @@ class AdminBillingController extends Controller
             'avg_revenue_per_company' => Money::formatDecimal($avgRevMicro, 2),
         ];
 
+        // 14-day daily usage trend
+        $dailyStart = Carbon::now()->subDays(13)->startOfDay();
+        $dailyRecords = UsageRecord::where('created_at', '>=', $dailyStart)
+            ->where('status', '!=', 'void')
+            ->get(['quantity', 'total_amount', 'created_at']);
+
+        $dailyTrend = [];
+        for ($i = 13; $i >= 0; $i--) {
+            $day = Carbon::now()->subDays($i);
+            $key = $day->format('Y-m-d');
+            $dayRecs = $dailyRecords->filter(fn ($r) => $r->created_at?->format('Y-m-d') === $key);
+            $dailyTrend[] = [
+                'label' => $day->format('M d'),
+                'collections' => (int) $dayRecs->sum('quantity'),
+                'usage' => round((float) $dayRecs->sum('total_amount'), 2),
+            ];
+        }
+
         // 6-month revenue trend
         $monthlyTrend = [];
         for ($i = 5; $i >= 0; $i--) {
@@ -64,40 +82,54 @@ class AdminBillingController extends Controller
             $paidSum = (float) Payment::whereYear('payment_date', $m->year)->whereMonth('payment_date', $m->month)->where('status', 'completed')->sum('amount');
 
             $monthlyTrend[] = [
+                'label' => $m->format('M Y'),
                 'period' => $m->format('M Y'),
-                'usage' => $usageSum,
-                'billed' => $billedSum,
-                'collected' => $paidSum,
+                'usage' => round($usageSum, 2),
+                'billed' => round($billedSum, 2),
+                'collected' => round($paidSum, 2),
             ];
         }
 
-        // Invoices list
-        $invQuery = Invoice::with('company')->latest('billing_period')->latest('id');
-        if ($status = $request->query('status')) {
-            $invQuery->where('status', $status);
-        }
-        if ($q = trim((string) $request->query('q'))) {
-            $invQuery->where(function ($sub) use ($q) {
-                $sub->where('invoice_number', 'like', "%{$q}%")
-                    ->orWhereHas('company', fn ($c) => $c->where('name', 'like', "%{$q}%"));
-            });
-        }
-        $invoices = $invQuery->paginate(15)->withQueryString();
-
-        // Companies summary
-        $companies = Company::with('billingSetting')
+        // Companies summary with search/status filter
+        $companiesQuery = Company::with('billingSetting')
             ->withCount(['usageRecords as month_collections_count' => fn ($q) => $q->where('billing_period', $currentPeriod)->where('status', '!=', 'void')])
             ->withSum(['usageRecords as month_usage_sum' => fn ($q) => $q->where('billing_period', $currentPeriod)->where('status', '!=', 'void')], 'total_amount')
-            ->withSum(['billingInvoices as outstanding_sum' => fn ($q) => $q->whereIn('status', ['issued', 'partially_paid', 'overdue'])], 'outstanding_balance')
-            ->orderByDesc('month_usage_sum')
+            ->withSum(['billingInvoices as outstanding_sum' => fn ($q) => $q->whereIn('status', ['issued', 'partially_paid', 'overdue'])], 'outstanding_balance');
+
+        if ($companySearch = trim((string) $request->query('company_q'))) {
+            $companiesQuery->where('name', 'like', "%{$companySearch}%");
+        }
+
+        if ($billingStatus = $request->query('billing_status')) {
+            if ($billingStatus === 'suspended') {
+                $companiesQuery->whereHas('billingSetting', fn ($q) => $q->where('billing_status', 'suspended'));
+            } elseif ($billingStatus === 'active') {
+                $companiesQuery->where(function ($q) {
+                    $q->whereDoesntHave('billingSetting')
+                        ->orWhereHas('billingSetting', fn ($sub) => $sub->where('billing_status', 'active'));
+                });
+            }
+        }
+
+        $companies = $companiesQuery->orderByDesc('month_usage_sum')
+            ->orderByDesc('outstanding_sum')
             ->limit(25)
+            ->get();
+
+        $recentPayments = Payment::with(['company', 'invoice'])
+            ->where('status', 'completed')
+            ->latest('payment_date')
+            ->latest('id')
+            ->limit(6)
             ->get();
 
         return view('admin.billing.index', compact(
             'setting',
             'analytics',
+            'dailyTrend',
             'monthlyTrend',
             'companies',
+            'recentPayments',
             'currentPeriod'
         ));
     }
