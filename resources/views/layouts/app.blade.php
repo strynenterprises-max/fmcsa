@@ -178,6 +178,17 @@
     $recentCompanyJobs = $activeCompany
         ? $activeCompany->scrapingJobs()->with('carrier')->latest()->limit(5)->get()
         : collect();
+    $sidebarCarriersCount = $activeCompany
+        ? $activeCompany->savedCarriers()->wherePivot('is_saved', true)->count()
+        : 0;
+    $sidebarCarriers = $activeCompany
+        ? $activeCompany->savedCarriers()
+            ->wherePivot('is_saved', true)
+            ->orderByDesc('carriers.last_snapshot_at')
+            ->limit(25)
+            ->get(['carriers.id', 'carriers.legal_name', 'carriers.usdot_number', 'carriers.usdot_status'])
+        : collect();
+    $activeCarrierId = optional(request()->route('carrier'))->id;
 @endphp
 <body x-data="{
     sidebarOpen: true,
@@ -196,7 +207,10 @@
         { label: 'Subscription & Billing', group: 'Admin', icon: 'bi-credit-card', url: '{{ route('company.subscription.index') }}' },
         { label: 'Company Settings', group: 'Admin', icon: 'bi-gear', url: '{{ route('company.settings') }}' },
         @endif
-        { label: 'My Profile', group: 'Account', icon: 'bi-person-circle', url: '{{ route('company.profile') }}' }
+        { label: 'My Profile', group: 'Account', icon: 'bi-person-circle', url: '{{ route('company.profile') }}' },
+        @foreach ($sidebarCarriers as $sc)
+        { label: @js(($sc->legal_name ?? 'Carrier') . ' (USDOT ' . ($sc->usdot_number ?? 'N/A') . ')'), group: 'Saved Carriers', icon: 'bi-truck', url: '{{ route('company.carriers.show', $sc) }}' },
+        @endforeach
     ],
     get filteredCmd() {
         if (!this.cmdQuery.trim()) return this.cmdItems;
@@ -240,9 +254,54 @@
                     <span><i class="bi bi-search me-2"></i>Search Carrier</span>
                     <span class="badge rounded-pill" style="background: var(--ui-accent-soft); color: var(--ui-accent); font-size: 0.65rem;">SAFER</span>
                 </a>
-                <a class="shadcn-nav-link {{ request()->routeIs('company.carriers.*') ? 'active' : '' }}" href="{{ route('company.carriers.index') }}">
-                    <span><i class="bi bi-database me-2"></i>Carrier Database</span>
-                </a>
+                <div x-data="{ carriersOpen: {{ request()->routeIs('company.carriers.*') ? 'true' : 'false' }} }">
+                    <button type="button"
+                            class="shadcn-nav-link w-100 border-0 bg-transparent text-start {{ request()->routeIs('company.carriers.*') ? 'active' : '' }}"
+                            @click="carriersOpen = !carriersOpen">
+                        <span class="d-flex align-items-center">
+                            <i class="bi bi-database me-2"></i>
+                            <span>Carriers</span>
+                        </span>
+                        <span class="d-flex align-items-center gap-1">
+                            @if ($sidebarCarriersCount > 0)
+                                <span class="badge rounded-pill tabular-nums" style="background: var(--ui-muted); color: var(--ui-text-muted); font-size: 0.65rem; border: 1px solid var(--ui-border);">{{ $sidebarCarriersCount }}</span>
+                            @endif
+                            <i class="bi small" :class="carriersOpen ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.68rem;"></i>
+                        </span>
+                    </button>
+
+                    <div x-show="carriersOpen" x-cloak class="ps-2 ms-2 border-start mb-1" style="border-color: var(--ui-border) !important;">
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.carriers.index') ? 'active' : '' }}"
+                           href="{{ route('company.carriers.index') }}"
+                           style="font-size: 0.78rem;">
+                            <span><i class="bi bi-table me-2"></i>All Saved Carriers</span>
+                        </a>
+                        <div style="max-height: 210px; overflow-y: auto;">
+                            @forelse ($sidebarCarriers as $sc)
+                                @php
+                                    $scActive = str_starts_with(strtoupper((string) ($sc->usdot_status ?? '')), 'ACTIVE');
+                                @endphp
+                                <a class="shadcn-nav-link py-1 {{ $activeCarrierId === $sc->id ? 'active' : '' }}"
+                                   href="{{ route('company.carriers.show', $sc) }}"
+                                   title="{{ $sc->legal_name }} (USDOT {{ $sc->usdot_number }})"
+                                   style="font-size: 0.77rem;">
+                                    <span class="d-flex align-items-center gap-2 min-w-0">
+                                        <span class="rounded-circle flex-shrink-0" style="width: 6px; height: 6px; background: {{ $scActive ? '#27815C' : '#94A3B8' }};"></span>
+                                        <span class="text-truncate">{{ $sc->legal_name ?? 'USDOT #' . $sc->usdot_number }}</span>
+                                    </span>
+                                    <span class="text-muted-ui tabular-nums ms-1 flex-shrink-0" style="font-size: 0.66rem;">{{ $sc->usdot_number }}</span>
+                                </a>
+                            @empty
+                                <div class="px-2 py-1 text-muted-ui" style="font-size: 0.73rem;">No saved carriers yet.</div>
+                            @endforelse
+                        </div>
+                        @if ($sidebarCarriersCount > 25)
+                            <a href="{{ route('company.carriers.index') }}" class="d-block px-2 py-1 text-accent text-decoration-none fw-medium" style="font-size: 0.72rem;">
+                                View all {{ $sidebarCarriersCount }} carriers &rarr;
+                            </a>
+                        @endif
+                    </div>
+                </div>
                 <a class="shadcn-nav-link {{ request()->routeIs('company.lists.*') ? 'active' : '' }}" href="{{ route('company.lists.index') }}">
                     <span><i class="bi bi-folder2-open me-2"></i>Saved Lists</span>
                 </a>
@@ -320,7 +379,20 @@
                 <nav class="flex-grow-1 overflow-auto">
                     <a class="shadcn-nav-link {{ request()->routeIs('company.dashboard') ? 'active' : '' }}" href="{{ route('company.dashboard') }}"><span><i class="bi bi-grid me-2"></i>Overview</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('company.search*') ? 'active' : '' }}" href="{{ route('company.search') }}"><span><i class="bi bi-search me-2"></i>Search Carrier</span></a>
-                    <a class="shadcn-nav-link {{ request()->routeIs('company.carriers.*') ? 'active' : '' }}" href="{{ route('company.carriers.index') }}"><span><i class="bi bi-database me-2"></i>Carrier Database</span></a>
+                    <div x-data="{ carriersOpen: {{ request()->routeIs('company.carriers.*') ? 'true' : 'false' }} }">
+                        <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start {{ request()->routeIs('company.carriers.*') ? 'active' : '' }}" @click="carriersOpen = !carriersOpen">
+                            <span><i class="bi bi-database me-2"></i>Carriers ({{ $sidebarCarriersCount }})</span>
+                            <i class="bi small" :class="carriersOpen ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.68rem;"></i>
+                        </button>
+                        <div x-show="carriersOpen" x-cloak class="ps-2 ms-2 border-start mb-1" style="border-color: var(--ui-border) !important;">
+                            <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.carriers.index') ? 'active' : '' }}" href="{{ route('company.carriers.index') }}" style="font-size: 0.78rem;"><span>All Saved Carriers</span></a>
+                            @foreach ($sidebarCarriers->take(12) as $sc)
+                                <a class="shadcn-nav-link py-1 {{ $activeCarrierId === $sc->id ? 'active' : '' }}" href="{{ route('company.carriers.show', $sc) }}" style="font-size: 0.77rem;">
+                                    <span class="text-truncate">{{ $sc->legal_name ?? 'USDOT #' . $sc->usdot_number }}</span>
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
                     <a class="shadcn-nav-link {{ request()->routeIs('company.lists.*') ? 'active' : '' }}" href="{{ route('company.lists.index') }}"><span><i class="bi bi-folder2-open me-2"></i>Saved Lists</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('company.exports.*') ? 'active' : '' }}" href="{{ route('company.exports.index') }}"><span><i class="bi bi-file-earmark-excel me-2"></i>Export History</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('company.scraping-history') ? 'active' : '' }}" href="{{ route('company.scraping-history') }}"><span><i class="bi bi-clock-history me-2"></i>Scraping History</span></a>
