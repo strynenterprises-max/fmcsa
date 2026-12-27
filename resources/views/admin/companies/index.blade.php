@@ -7,12 +7,12 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h1 class="h5 fw-bold text-navy mb-1">Registered Companies</h1>
-        <p class="text-muted-ui small mb-0">Manage tenant workspaces, subscriptions, usage limits, and account status.</p>
+        <p class="text-muted-ui small mb-0">Manage tenant workspaces, usage billing, operational limits, and account status.</p>
     </div>
     <div class="d-flex align-items-center gap-2">
-        <a href="{{ route('admin.plans.index') }}" class="shadcn-btn-outline text-decoration-none d-inline-flex align-items-center gap-2">
-            <i class="bi bi-layers"></i>
-            <span>Manage Plans</span>
+        <a href="{{ route('admin.billing.index') }}" class="shadcn-btn-outline text-decoration-none d-inline-flex align-items-center gap-2">
+            <i class="bi bi-cash-stack"></i>
+            <span>Usage Billing</span>
         </a>
         <a href="{{ route('admin.companies.export') }}" class="btn shadcn-btn-dark d-inline-flex align-items-center gap-2">
             <i class="bi bi-download"></i>

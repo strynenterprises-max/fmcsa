@@ -12,7 +12,10 @@
 <div class="row g-4">
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm mb-3">
-            <div class="card-header bg-white fw-semibold">Workspace Status &amp; Plan</div>
+            <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                <span>Workspace Status &amp; Billing</span>
+                <a href="{{ route('admin.billing.companies.show', $company) }}" class="btn btn-outline-secondary btn-sm">Billing Profile</a>
+            </div>
             <div class="card-body small">
                 <p><strong>Status:</strong> {{ ucfirst($company->status) }} | <strong>Owner:</strong> {{ $company->owner?->name }} ({{ $company->owner?->email }})</p>
                 @if ($company->isSuspended())
@@ -27,32 +30,6 @@
                         <button type="submit" class="btn btn-danger btn-sm">Suspend</button>
                     </form>
                 @endif
-
-                <form method="POST" action="{{ route('admin.companies.change-plan', $company) }}" class="row g-2 border-top pt-3">
-                    @csrf
-                    <div class="col-4">
-                        <select name="plan_id" class="form-select form-select-sm">
-                            @foreach ($plans as $plan)
-                                <option value="{{ $plan->id }}" @selected($company->latestSubscription?->plan_id === $plan->id)>{{ $plan->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-3">
-                        <select name="billing_cycle" class="form-select form-select-sm">
-                            <option value="monthly">Monthly</option>
-                            <option value="annual">Annual</option>
-                        </select>
-                    </div>
-                    <div class="col-3">
-                        <select name="status" class="form-select form-select-sm">
-                            <option value="active">Active</option>
-                            <option value="trialing">Trialing</option>
-                            <option value="grace_period">Grace</option>
-                            <option value="expired">Expired</option>
-                        </select>
-                    </div>
-                    <div class="col-2"><button type="submit" class="btn btn-primary btn-sm w-100">Assign</button></div>
-                </form>
             </div>
         </div>
 
