@@ -3,6 +3,7 @@
 namespace App\Services\Proxy;
 
 use App\Models\ProxySetting;
+use Composer\CaBundle\CaBundle;
 use Illuminate\Support\Facades\Http;
 
 class ProxyManager
@@ -19,7 +20,10 @@ class ProxyManager
     {
         try {
             $response = Http::timeout($timeout)
-                ->withOptions(['proxy' => $proxy->toProxyUrl()])
+                ->withOptions([
+                    'proxy' => $proxy->toProxyUrl(),
+                    'verify' => CaBundle::getBundledCaBundlePath(),
+                ])
                 ->get('https://safer.fmcsa.dot.gov/CompanySnapshot.aspx');
 
             $ok = $response->successful();

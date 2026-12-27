@@ -4,6 +4,7 @@ namespace App\Services\Safer;
 
 use App\Models\PlatformSetting;
 use App\Models\ProxySetting;
+use Composer\CaBundle\CaBundle;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
@@ -23,9 +24,11 @@ class SaferClient
                 'Accept-Language' => 'en-US,en;q=0.9',
             ]);
 
+        $options = ['verify' => CaBundle::getBundledCaBundlePath()];
         if ($proxy) {
-            $request = $request->withOptions(['proxy' => $proxy->toProxyUrl()]);
+            $options['proxy'] = $proxy->toProxyUrl();
         }
+        $request = $request->withOptions($options);
 
         return $request->asForm()->post(self::QUERY_URL, [
             'searchtype' => 'ANY',
@@ -45,9 +48,11 @@ class SaferClient
                 'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
             ]);
 
+        $options = ['verify' => CaBundle::getBundledCaBundlePath()];
         if ($proxy) {
-            $request = $request->withOptions(['proxy' => $proxy->toProxyUrl()]);
+            $options['proxy'] = $proxy->toProxyUrl();
         }
+        $request = $request->withOptions($options);
 
         return $request->get($url);
     }
