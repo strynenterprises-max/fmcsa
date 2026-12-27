@@ -6,10 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Company;
 use App\Models\CompanyUser;
-use App\Models\Plan;
 use App\Models\PlatformSetting;
 use App\Models\User;
-use App\Services\Subscription\SubscriptionService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,13 +23,11 @@ class RegisterController extends Controller
     public function showRegistrationForm(Request $request): View
     {
         $registrationMode = PlatformSetting::getValue('registration_mode', 'open');
-        $plans = Plan::where('is_active', true)->orderBy('sort_order')->get();
-        $selectedPlan = $request->query('plan', PlatformSetting::getValue('default_trial_plan_slug', 'starter'));
 
-        return view('auth.register', compact('registrationMode', 'plans', 'selectedPlan'));
+        return view('auth.register', compact('registrationMode'));
     }
 
-    public function register(Request $request, SubscriptionService $subscriptionService): RedirectResponse
+    public function register(Request $request): RedirectResponse
     {
         $registrationMode = PlatformSetting::getValue('registration_mode', 'open');
         if ($registrationMode === 'invite_only') {
@@ -47,17 +43,12 @@ class RegisterController extends Controller
             'country' => ['required', 'string', 'max:100'],
             'website' => ['nullable', 'url', 'max:255'],
             'company_size' => ['nullable', 'string', 'max:50'],
-            'plan_slug' => ['nullable', 'string', 'exists:plans,slug'],
             'terms' => ['accepted'],
         ]);
 
-        $plan = ! empty($validated['plan_slug'])
-            ? Plan::where('slug', $validated['plan_slug'])->where('is_active', true)->first()
-            : null;
-
         $requireVerification = PlatformSetting::getValue('require_email_verification', true);
 
-        [$user, $company] = DB::transaction(function () use ($validated, $registrationMode, $requireVerification, $plan, $subscriptionService) {
+        [$user, $company] = DB::transaction(function () use ($validated, $registrationMode, $requireVerification) {
             $user = User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
@@ -100,9 +91,6 @@ class RegisterController extends Controller
             $user->update(['current_company_id' => $company->id]);
 
             $company->getOrCreateBillingSetting();
-            if (Plan::where('is_active', true)->exists()) {
-                $subscriptionService->assignDefaultTrial($company, $plan);
-            }
 
             AuditLog::record('company.registered', $user->id, $company->id, $company, null, [
                 'company_name' => $company->name,

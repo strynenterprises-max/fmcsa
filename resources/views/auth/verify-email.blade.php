@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Verify Email | SAFERIntel</title>
+    <title>Verify Email | CARRIERNEX</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -70,7 +70,7 @@
     </main>
 
     <footer class="container py-4 text-center small" style="color: #94A3B8;">
-        &copy; {{ date('Y') }} SAFERIntel by Stryn Enterprises. All Rights Reserved.
+        &copy; {{ date('Y') }} CARRIERNEX by Stryn Enterprises. All Rights Reserved.
     </footer>
 </body>
 </html>

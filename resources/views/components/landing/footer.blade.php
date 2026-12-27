@@ -38,7 +38,7 @@
         </div>
 
         <div class="pt-4 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 small text-muted-ink">
-            <div>&copy; {{ date('Y') }} SAFERIntel by Stryn Enterprises. All rights reserved.</div>
+            <div>&copy; {{ date('Y') }} CARRIERNEX by Stryn Enterprises. All rights reserved.</div>
             <div>Public data sourced from FMCSA SAFER Company Snapshot.</div>
         </div>
     </div>

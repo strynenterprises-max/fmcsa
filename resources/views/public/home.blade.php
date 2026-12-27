@@ -1,5 +1,5 @@
 @extends('layouts.public')
-@section('title', 'SAFERIntel | Carrier Checks Made Simple for Dispatch Teams')
+@section('title', 'CARRIERNEX | Carrier Checks Made Simple for Dispatch Teams')
 @section('meta_description', 'Look up FMCSA carrier records by USDOT or MC number, save carrier profiles, and export clean Excel reports for your dispatch and brokerage team.')
 
 @push('styles')
@@ -154,7 +154,7 @@
 @section('content')
 {{-- 0% to 100% Animated Preloader --}}
 <div id="page-preloader" aria-hidden="true">
-    <div class="small text-uppercase fw-semibold mb-3" style="letter-spacing: 0.14em; color: #6EE7B7;">SAFERIntel</div>
+    <div class="small text-uppercase fw-semibold mb-3" style="letter-spacing: 0.14em; color: #6EE7B7;">CARRIERNEX</div>
     <div class="preloader-counter"><span id="loader-percent">0</span>%</div>
     <div class="preloader-track">
         <div class="preloader-fill" id="loader-bar"></div>
@@ -247,7 +247,7 @@
                         <div class="d-flex align-items-center justify-content-between pb-3 mb-4 border-bottom border-hairline">
                             <div class="d-flex align-items-center gap-2">
                                 <span class="pro-icon-box" style="width: 36px; height: 36px; font-size: 0.9rem; background-color: #EAF5F0; color: #1F694B;"><i class="fa-solid fa-bolt"></i></span>
-                                <span class="fw-bold text-ink">SAFERIntel Dispatch Desk</span>
+                                <span class="fw-bold text-ink">CARRIERNEX Dispatch Desk</span>
                             </div>
                             <span class="badge" style="background-color: #EAF5F0; color: #1F694B;">Organized</span>
                         </div>

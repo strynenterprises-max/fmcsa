@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Super Admin') — SAFERIntel</title>
+    <title>@yield('title', 'Super Admin') — CARRIERNEX</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -178,14 +178,14 @@
         { label: 'Overview Dashboard', group: 'Dashboards', icon: 'bi-grid', url: '{{ route('admin.dashboard') }}' },
         { label: 'Manage Companies', group: 'Tenants', icon: 'bi-buildings', url: '{{ route('admin.companies.index') }}' },
         { label: 'Platform Users', group: 'Tenants', icon: 'bi-people', url: '{{ route('admin.users.index') }}' },
-        { label: 'Usage Billing & Invoices', group: 'Billing', icon: 'bi-cash-stack', url: '{{ route('admin.billing.index') }}' },
-        { label: 'Subscription Plans', group: 'Billing', icon: 'bi-layers', url: '{{ route('admin.plans.index') }}' },
-        { label: 'Subscriptions & Invoices', group: 'Billing', icon: 'bi-receipt', url: '{{ route('admin.subscriptions.index') }}' },
-        { label: 'Central Carrier Database', group: 'Data', icon: 'bi-truck', url: '{{ route('admin.carriers.index') }}' },
-        { label: 'Scraping Jobs Monitor', group: 'Scraping', icon: 'bi-cpu', url: '{{ route('admin.scraping-jobs') }}' },
-        { label: 'Scraping Logs', group: 'Scraping', icon: 'bi-journal-text', url: '{{ route('admin.scraping-logs') }}' },
-        { label: 'Proxy Management', group: 'Scraping', icon: 'bi-hdd-network', url: '{{ route('admin.proxies.index') }}' },
-        { label: 'System Settings', group: 'Platform', icon: 'bi-sliders', url: '{{ route('admin.settings') }}' },
+        { label: 'Billing Overview', group: 'Billing & Revenue', icon: 'bi-cash-stack', url: '{{ route('admin.billing.index') }}' },
+        { label: 'Invoices & Payments', group: 'Billing & Revenue', icon: 'bi-receipt', url: '{{ route('admin.billing.invoices.index') }}' },
+        { label: 'Pricing & Terms', group: 'Billing & Revenue', icon: 'bi-sliders', url: '{{ route('admin.billing.settings.index') }}' },
+        { label: 'Central Carrier Database', group: 'SAFER & Scraping', icon: 'bi-truck', url: '{{ route('admin.carriers.index') }}' },
+        { label: 'Scraping Jobs Monitor', group: 'SAFER & Scraping', icon: 'bi-cpu', url: '{{ route('admin.scraping-jobs') }}' },
+        { label: 'Scraping Logs', group: 'SAFER & Scraping', icon: 'bi-journal-text', url: '{{ route('admin.scraping-logs') }}' },
+        { label: 'Proxy Management', group: 'SAFER & Scraping', icon: 'bi-hdd-network', url: '{{ route('admin.proxies.index') }}' },
+        { label: 'System Settings', group: 'Platform', icon: 'bi-gear', url: '{{ route('admin.settings') }}' },
         { label: 'Security Audit Logs', group: 'Platform', icon: 'bi-shield-check', url: '{{ route('admin.audit-logs') }}' },
         { label: 'Export Admin Report (CSV)', group: 'Actions', icon: 'bi-download', url: '{{ route('admin.export') }}' }
     ],
@@ -211,7 +211,7 @@
                 <span class="d-inline-flex align-items-center justify-content-center rounded-2 text-white" style="width: 30px; height: 30px; background-color: var(--ui-primary);">
                     <i class="fa-solid fa-truck-fast fa-xs" style="color: #6EE7B7;"></i>
                 </span>
-                <span class="fw-bold fs-6 text-navy" style="letter-spacing: -0.02em;">SAFER<span class="text-accent">Intel</span></span>
+                <span class="fw-bold fs-6 text-navy" style="letter-spacing: -0.02em;">CARRIER<span class="text-accent">NEX</span></span>
             </a>
 
             <button type="button" class="shadcn-search d-flex align-items-center justify-content-between mb-2 w-100 text-start" @click="cmdOpen = true; $nextTick(() => $refs.cmdInput?.focus())">
@@ -223,51 +223,60 @@
             </button>
 
             <nav class="flex-grow-1 overflow-auto">
-                <div class="shadcn-nav-label">Dashboards</div>
                 <a class="shadcn-nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">
                     <span><i class="bi bi-grid me-2"></i>Overview</span>
                 </a>
 
-                <div class="shadcn-nav-label">Tenants &amp; Billing</div>
-                <a class="shadcn-nav-link {{ request()->routeIs('admin.companies.*') ? 'active' : '' }}" href="{{ route('admin.companies.index') }}">
-                    <span><i class="bi bi-buildings me-2"></i>Companies</span>
-                    <i class="bi bi-chevron-right small text-muted-ui"></i>
-                </a>
-                <a class="shadcn-nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}" href="{{ route('admin.users.index') }}">
-                    <span><i class="bi bi-people me-2"></i>Users</span>
-                </a>
-                <a class="shadcn-nav-link {{ request()->routeIs('admin.billing.*') ? 'active' : '' }}" href="{{ route('admin.billing.index') }}">
-                    <span><i class="bi bi-cash-stack me-2"></i>Usage Billing</span>
-                </a>
-                <a class="shadcn-nav-link {{ request()->routeIs('admin.plans.*') ? 'active' : '' }}" href="{{ route('admin.plans.index') }}">
-                    <span><i class="bi bi-layers me-2"></i>Plans</span>
-                </a>
-                <a class="shadcn-nav-link {{ request()->routeIs('admin.subscriptions.*') ? 'active' : '' }}" href="{{ route('admin.subscriptions.index') }}">
-                    <span><i class="bi bi-receipt me-2"></i>Subscriptions</span>
-                </a>
+                {{-- Tenants Category Dropdown --}}
+                <div x-data="{ open: {{ request()->routeIs('admin.companies.*') || request()->routeIs('admin.users.*') ? 'true' : 'false' }} }" class="mt-1">
+                    <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
+                        <span><i class="bi bi-buildings me-2"></i>Tenants</span>
+                        <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
+                    </button>
+                    <div x-show="open" x-cloak class="ps-2 ms-2 border-start mb-1" style="border-color: var(--ui-border) !important;">
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('admin.companies.*') ? 'active' : '' }}" href="{{ route('admin.companies.index') }}" style="font-size: 0.8rem;"><span>Companies</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('admin.users.*') ? 'active' : '' }}" href="{{ route('admin.users.index') }}" style="font-size: 0.8rem;"><span>Users</span></a>
+                    </div>
+                </div>
 
-                <div class="shadcn-nav-label">Data &amp; Scraping</div>
-                <a class="shadcn-nav-link {{ request()->routeIs('admin.carriers.*') ? 'active' : '' }}" href="{{ route('admin.carriers.index') }}">
-                    <span><i class="bi bi-truck me-2"></i>Carrier Database</span>
-                </a>
-                <a class="shadcn-nav-link {{ request()->routeIs('admin.scraping-jobs') ? 'active' : '' }}" href="{{ route('admin.scraping-jobs') }}">
-                    <span><i class="bi bi-cpu me-2"></i>Scraping Jobs</span>
-                    <span class="badge rounded-pill" style="background: var(--ui-accent-soft); color: var(--ui-accent); font-size: 0.65rem;">Live</span>
-                </a>
-                <a class="shadcn-nav-link {{ request()->routeIs('admin.scraping-logs') ? 'active' : '' }}" href="{{ route('admin.scraping-logs') }}">
-                    <span><i class="bi bi-journal-text me-2"></i>Scraping Logs</span>
-                </a>
-                <a class="shadcn-nav-link {{ request()->routeIs('admin.proxies.*') ? 'active' : '' }}" href="{{ route('admin.proxies.index') }}">
-                    <span><i class="bi bi-hdd-network me-2"></i>Proxy Management</span>
-                </a>
+                {{-- Billing & Revenue Category Dropdown --}}
+                <div x-data="{ open: {{ request()->routeIs('admin.billing.*') ? 'true' : 'false' }} }" class="mt-1">
+                    <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
+                        <span><i class="bi bi-cash-stack me-2"></i>Billing &amp; Revenue</span>
+                        <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
+                    </button>
+                    <div x-show="open" x-cloak class="ps-2 ms-2 border-start mb-1" style="border-color: var(--ui-border) !important;">
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('admin.billing.index') || request()->routeIs('admin.billing.companies.*') ? 'active' : '' }}" href="{{ route('admin.billing.index') }}" style="font-size: 0.8rem;"><span>Billing Overview</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('admin.billing.invoices.*') ? 'active' : '' }}" href="{{ route('admin.billing.invoices.index') }}" style="font-size: 0.8rem;"><span>Invoices &amp; Payments</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('admin.billing.settings.*') ? 'active' : '' }}" href="{{ route('admin.billing.settings.index') }}" style="font-size: 0.8rem;"><span>Pricing &amp; Terms</span></a>
+                    </div>
+                </div>
 
-                <div class="shadcn-nav-label">Platform</div>
-                <a class="shadcn-nav-link {{ request()->routeIs('admin.settings') ? 'active' : '' }}" href="{{ route('admin.settings') }}">
-                    <span><i class="bi bi-sliders me-2"></i>System Settings</span>
-                </a>
-                <a class="shadcn-nav-link {{ request()->routeIs('admin.audit-logs') ? 'active' : '' }}" href="{{ route('admin.audit-logs') }}">
-                    <span><i class="bi bi-shield-check me-2"></i>Audit Logs</span>
-                </a>
+                {{-- SAFER & Scraping Category Dropdown --}}
+                <div x-data="{ open: {{ request()->routeIs('admin.carriers.*') || request()->routeIs('admin.scraping-*') || request()->routeIs('admin.proxies.*') ? 'true' : 'false' }} }" class="mt-1">
+                    <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
+                        <span><i class="bi bi-cpu me-2"></i>SAFER &amp; Scraping</span>
+                        <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
+                    </button>
+                    <div x-show="open" x-cloak class="ps-2 ms-2 border-start mb-1" style="border-color: var(--ui-border) !important;">
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('admin.carriers.*') ? 'active' : '' }}" href="{{ route('admin.carriers.index') }}" style="font-size: 0.8rem;"><span>Carrier Database</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('admin.scraping-jobs') ? 'active' : '' }}" href="{{ route('admin.scraping-jobs') }}" style="font-size: 0.8rem;"><span>Scraping Jobs</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('admin.scraping-logs') ? 'active' : '' }}" href="{{ route('admin.scraping-logs') }}" style="font-size: 0.8rem;"><span>Scraping Logs</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('admin.proxies.*') ? 'active' : '' }}" href="{{ route('admin.proxies.index') }}" style="font-size: 0.8rem;"><span>Proxy Management</span></a>
+                    </div>
+                </div>
+
+                {{-- Platform Category Dropdown --}}
+                <div x-data="{ open: {{ request()->routeIs('admin.settings') || request()->routeIs('admin.audit-logs') ? 'true' : 'false' }} }" class="mt-1">
+                    <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
+                        <span><i class="bi bi-sliders me-2"></i>Platform</span>
+                        <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
+                    </button>
+                    <div x-show="open" x-cloak class="ps-2 ms-2 border-start mb-1" style="border-color: var(--ui-border) !important;">
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('admin.settings') ? 'active' : '' }}" href="{{ route('admin.settings') }}" style="font-size: 0.8rem;"><span>System Settings</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('admin.audit-logs') ? 'active' : '' }}" href="{{ route('admin.audit-logs') }}" style="font-size: 0.8rem;"><span>Audit Logs</span></a>
+                    </div>
+                </div>
             </nav>
 
             {{-- Professional Super Admin Profile Card --}}
@@ -305,7 +314,7 @@
                         <span class="d-inline-flex align-items-center justify-content-center rounded-2 text-white" style="width: 28px; height: 28px; background-color: var(--ui-primary);">
                             <i class="fa-solid fa-truck-fast fa-xs" style="color: #6EE7B7;"></i>
                         </span>
-                        <span class="fw-bold fs-6 text-navy">SAFER<span class="text-accent">Intel</span></span>
+                        <span class="fw-bold fs-6 text-navy">CARRIER<span class="text-accent">NEX</span></span>
                     </a>
                     <button type="button" class="btn btn-sm shadcn-btn-outline" @click="mobileNav = false"><i class="bi bi-x-lg"></i></button>
                 </div>
@@ -318,16 +327,14 @@
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><span><i class="bi bi-grid me-2"></i>Overview</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.companies.*') ? 'active' : '' }}" href="{{ route('admin.companies.index') }}"><span><i class="bi bi-buildings me-2"></i>Companies</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}" href="{{ route('admin.users.index') }}"><span><i class="bi bi-people me-2"></i>Users</span></a>
-                    <a class="shadcn-nav-link {{ request()->routeIs('admin.billing.*') ? 'active' : '' }}" href="{{ route('admin.billing.index') }}">
-                    <span><i class="bi bi-cash-stack me-2"></i>Usage Billing</span>
-                </a>
-                <a class="shadcn-nav-link {{ request()->routeIs('admin.plans.*') ? 'active' : '' }}" href="{{ route('admin.plans.index') }}"><span><i class="bi bi-layers me-2"></i>Plans</span></a>
-                    <a class="shadcn-nav-link {{ request()->routeIs('admin.subscriptions.*') ? 'active' : '' }}" href="{{ route('admin.subscriptions.index') }}"><span><i class="bi bi-receipt me-2"></i>Subscriptions</span></a>
+                    <a class="shadcn-nav-link {{ request()->routeIs('admin.billing.index') ? 'active' : '' }}" href="{{ route('admin.billing.index') }}"><span><i class="bi bi-cash-stack me-2"></i>Billing Overview</span></a>
+                    <a class="shadcn-nav-link {{ request()->routeIs('admin.billing.invoices.*') ? 'active' : '' }}" href="{{ route('admin.billing.invoices.index') }}"><span><i class="bi bi-receipt me-2"></i>Invoices &amp; Payments</span></a>
+                    <a class="shadcn-nav-link {{ request()->routeIs('admin.billing.settings.*') ? 'active' : '' }}" href="{{ route('admin.billing.settings.index') }}"><span><i class="bi bi-sliders me-2"></i>Pricing &amp; Terms</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.carriers.*') ? 'active' : '' }}" href="{{ route('admin.carriers.index') }}"><span><i class="bi bi-truck me-2"></i>Carrier Database</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.scraping-jobs') ? 'active' : '' }}" href="{{ route('admin.scraping-jobs') }}"><span><i class="bi bi-cpu me-2"></i>Scraping Jobs</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.scraping-logs') ? 'active' : '' }}" href="{{ route('admin.scraping-logs') }}"><span><i class="bi bi-journal-text me-2"></i>Scraping Logs</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.proxies.*') ? 'active' : '' }}" href="{{ route('admin.proxies.index') }}"><span><i class="bi bi-hdd-network me-2"></i>Proxy Management</span></a>
-                    <a class="shadcn-nav-link {{ request()->routeIs('admin.settings') ? 'active' : '' }}" href="{{ route('admin.settings') }}"><span><i class="bi bi-sliders me-2"></i>System Settings</span></a>
+                    <a class="shadcn-nav-link {{ request()->routeIs('admin.settings') ? 'active' : '' }}" href="{{ route('admin.settings') }}"><span><i class="bi bi-gear me-2"></i>System Settings</span></a>
                     <a class="shadcn-nav-link {{ request()->routeIs('admin.audit-logs') ? 'active' : '' }}" href="{{ route('admin.audit-logs') }}"><span><i class="bi bi-shield-check me-2"></i>Audit Logs</span></a>
                 </nav>
 

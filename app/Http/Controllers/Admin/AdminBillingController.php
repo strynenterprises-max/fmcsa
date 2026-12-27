@@ -97,10 +97,36 @@ class AdminBillingController extends Controller
             'setting',
             'analytics',
             'monthlyTrend',
-            'invoices',
             'companies',
             'currentPeriod'
         ));
+    }
+
+    public function invoices(Request $request): View
+    {
+        $setting = BillingSetting::current();
+        $invQuery = Invoice::with('company')->latest('billing_period')->latest('id');
+
+        if ($status = $request->query('status')) {
+            $invQuery->where('status', $status);
+        }
+        if ($q = trim((string) $request->query('q'))) {
+            $invQuery->where(function ($sub) use ($q) {
+                $sub->where('invoice_number', 'like', "%{$q}%")
+                    ->orWhereHas('company', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+            });
+        }
+
+        $invoices = $invQuery->paginate(20)->withQueryString();
+
+        return view('admin.billing.invoices', compact('setting', 'invoices'));
+    }
+
+    public function settings(): View
+    {
+        $setting = BillingSetting::current();
+
+        return view('admin.billing.settings', compact('setting'));
     }
 
     public function showCompany(Company $company, BillingService $billingService): View

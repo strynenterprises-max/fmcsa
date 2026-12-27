@@ -72,7 +72,7 @@ it('prevents non-admin employees from accessing company admin routes', function 
     ]);
 
     $this->actingAs($employee)->get(route('company.team.index'))->assertForbidden();
-    $this->actingAs($employee)->get(route('company.subscription.index'))->assertForbidden();
+    $this->actingAs($employee)->get(route('company.billing.index'))->assertForbidden();
     $this->actingAs($employee)->get(route('company.settings'))->assertForbidden();
     $this->actingAs($employee)->get(route('admin.dashboard'))->assertForbidden();
 });

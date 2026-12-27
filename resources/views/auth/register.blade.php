@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Create Account | SAFERIntel</title>
+    <title>Create Account | CARRIERNEX</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,600;6..72,700&display=swap" rel="stylesheet">
@@ -130,7 +130,7 @@
 
                 <div class="pt-3 border-top" style="border-color: rgba(255,255,255,0.12) !important;">
                     <div class="small fw-semibold text-uppercase" style="letter-spacing: 0.08em; color: #CBD5E1; font-size: 0.72rem;">
-                        SAFERIntel by Stryn Enterprises
+                        CARRIERNEX by Stryn Enterprises
                     </div>
                 </div>
             </div>
@@ -187,14 +187,10 @@
                                     </select>
                                 </div>
                                 <div class="col-md-6">
-                                    <label for="plan_slug" class="form-label auth-label">STARTING PLAN</label>
-                                    <select id="plan_slug" name="plan_slug" class="form-select auth-select">
-                                        @foreach ($plans as $plan)
-                                            <option value="{{ $plan->slug }}" @selected(old('plan_slug', $selectedPlan) === $plan->slug)>
-                                                {{ $plan->name }} (${{ number_format($plan->monthly_price, 0) }}/mo)
-                                            </option>
-                                        @endforeach
-                                    </select>
+                                    <label class="form-label auth-label">BILLING MODEL</label>
+                                    <div class="form-control auth-input d-flex align-items-center bg-light text-muted" style="font-size: 0.85rem;">
+                                        Pay-as-you-go (${{ number_format((float) \App\Models\BillingSetting::current()->standard_collection_rate, 2) }}/collection &middot; Monthly Postpaid)
+                                    </div>
                                 </div>
 
                                 <div class="col-md-6">
@@ -232,7 +228,7 @@
                     <div class="text-center mt-4 small" style="color: #64748B;">
                         <div class="mb-1">Already have an account? <a href="{{ route('login') }}" class="fw-semibold text-decoration-none" style="color: #0D1726;">Sign In</a></div>
                         <div class="mb-2">Need help? <a href="{{ route('contact') }}" class="fw-semibold text-decoration-none" style="color: #0D1726;">Contact support</a></div>
-                        <div style="font-size: 0.75rem; color: #94A3B8;">&copy; {{ date('Y') }} SAFERIntel by Stryn Enterprises. All rights reserved.</div>
+                        <div style="font-size: 0.75rem; color: #94A3B8;">&copy; {{ date('Y') }} CARRIERNEX by Stryn Enterprises. All rights reserved.</div>
                     </div>
                 </div>
             </div>

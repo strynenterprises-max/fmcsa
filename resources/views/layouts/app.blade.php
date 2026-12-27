@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Workspace') — SAFERIntel</title>
+    <title>@yield('title', 'Workspace') — CARRIERNEX</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -216,9 +216,11 @@
         { label: 'Excel & CSV Exports', group: 'Operations', icon: 'bi-file-earmark-excel', url: '{{ route('company.exports.index') }}' },
         { label: 'Scraping History', group: 'Operations', icon: 'bi-clock-history', url: '{{ route('company.scraping-history') }}' },
         @if ($isCompanyAdmin)
-        { label: 'Team Management', group: 'Admin', icon: 'bi-people', url: '{{ route('company.team.index') }}' },
-        { label: 'Billing & Usage', group: 'Admin', icon: 'bi-credit-card', url: '{{ route('company.billing.index') }}' },
-        { label: 'Company Settings', group: 'Admin', icon: 'bi-gear', url: '{{ route('company.settings') }}' },
+        { label: 'Usage Summary', group: 'Billing & Usage', icon: 'bi-credit-card', url: '{{ route('company.billing.index') }}' },
+        { label: 'Monthly Invoices', group: 'Billing & Usage', icon: 'bi-receipt', url: '{{ route('company.billing.invoices.index') }}' },
+        { label: 'Usage Ledger', group: 'Billing & Usage', icon: 'bi-list-check', url: '{{ route('company.billing.usage.index') }}' },
+        { label: 'Team Management', group: 'Administration', icon: 'bi-people', url: '{{ route('company.team.index') }}' },
+        { label: 'Company Settings', group: 'Administration', icon: 'bi-gear', url: '{{ route('company.settings') }}' },
         @endif
         { label: 'My Profile', group: 'Account', icon: 'bi-person-circle', url: '{{ route('company.profile') }}' }
     ],
@@ -238,7 +240,7 @@
                 <span class="d-inline-flex align-items-center justify-content-center rounded-2 text-white" style="width: 30px; height: 30px; background-color: var(--ui-primary);">
                     <i class="fa-solid fa-truck-fast fa-xs" style="color: #6EE7B7;"></i>
                 </span>
-                <span class="fw-bold fs-6 text-navy" style="letter-spacing: -0.02em;">SAFER<span class="text-accent">Intel</span></span>
+                <span class="fw-bold fs-6 text-navy" style="letter-spacing: -0.02em;">CARRIER<span class="text-accent">NEX</span></span>
             </a>
 
             @if ($activeCompany)
@@ -256,40 +258,60 @@
             </button>
 
             <nav class="flex-grow-1 overflow-auto">
-                <div class="shadcn-nav-label">Intelligence</div>
                 <a class="shadcn-nav-link {{ request()->routeIs('company.dashboard') ? 'active' : '' }}" href="{{ route('company.dashboard') }}">
                     <span><i class="bi bi-grid me-2"></i>Overview</span>
                 </a>
-                <a class="shadcn-nav-link {{ request()->routeIs('company.search*') ? 'active' : '' }}" href="{{ route('company.search') }}">
-                    <span><i class="bi bi-search me-2"></i>Search Carrier</span>
-                    <span class="badge rounded-pill" style="background: var(--ui-accent-soft); color: var(--ui-accent); font-size: 0.65rem;">SAFER</span>
-                </a>
-                <a class="shadcn-nav-link {{ request()->routeIs('company.carriers.*') ? 'active' : '' }}" href="{{ route('company.carriers.index') }}">
-                    <span><i class="bi bi-database me-2"></i>Carrier Database</span>
-                </a>
-                <a class="shadcn-nav-link {{ request()->routeIs('company.lists.*') ? 'active' : '' }}" href="{{ route('company.lists.index') }}">
-                    <span><i class="bi bi-folder2-open me-2"></i>Saved Lists</span>
-                </a>
 
-                <div class="shadcn-nav-label">Operations</div>
-                <a class="shadcn-nav-link {{ request()->routeIs('company.exports.*') ? 'active' : '' }}" href="{{ route('company.exports.index') }}">
-                    <span><i class="bi bi-file-earmark-excel me-2"></i>Export History</span>
-                </a>
-                <a class="shadcn-nav-link {{ request()->routeIs('company.scraping-history') ? 'active' : '' }}" href="{{ route('company.scraping-history') }}">
-                    <span><i class="bi bi-clock-history me-2"></i>Scraping History</span>
-                </a>
+                {{-- Carrier Intelligence Category Dropdown --}}
+                <div x-data="{ open: {{ request()->routeIs('company.search*') || request()->routeIs('company.carriers.*') || request()->routeIs('company.lists.*') ? 'true' : 'false' }} }" class="mt-1">
+                    <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
+                        <span><i class="bi bi-database me-2"></i>Carrier Intelligence</span>
+                        <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
+                    </button>
+                    <div x-show="open" x-cloak class="ps-2 ms-2 border-start mb-1" style="border-color: var(--ui-border) !important;">
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.search*') ? 'active' : '' }}" href="{{ route('company.search') }}" style="font-size: 0.8rem;"><span>Search Carrier</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.carriers.*') ? 'active' : '' }}" href="{{ route('company.carriers.index') }}" style="font-size: 0.8rem;"><span>Carrier Database</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.lists.*') ? 'active' : '' }}" href="{{ route('company.lists.index') }}" style="font-size: 0.8rem;"><span>Saved Lists</span></a>
+                    </div>
+                </div>
+
+                {{-- Operations Category Dropdown --}}
+                <div x-data="{ open: {{ request()->routeIs('company.exports.*') || request()->routeIs('company.scraping-history') ? 'true' : 'false' }} }" class="mt-1">
+                    <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
+                        <span><i class="bi bi-clock-history me-2"></i>Operations</span>
+                        <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
+                    </button>
+                    <div x-show="open" x-cloak class="ps-2 ms-2 border-start mb-1" style="border-color: var(--ui-border) !important;">
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.scraping-history') ? 'active' : '' }}" href="{{ route('company.scraping-history') }}" style="font-size: 0.8rem;"><span>Scraping History</span></a>
+                        <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.exports.*') ? 'active' : '' }}" href="{{ route('company.exports.index') }}" style="font-size: 0.8rem;"><span>Export History</span></a>
+                    </div>
+                </div>
 
                 @if ($isCompanyAdmin)
-                    <div class="shadcn-nav-label">Administration</div>
-                    <a class="shadcn-nav-link {{ request()->routeIs('company.team.*') ? 'active' : '' }}" href="{{ route('company.team.index') }}">
-                        <span><i class="bi bi-people me-2"></i>Team Management</span>
-                    </a>
-                    <a class="shadcn-nav-link {{ request()->routeIs('company.billing.*') || request()->routeIs('company.subscription.*') ? 'active' : '' }}" href="{{ route('company.billing.index') }}">
-                        <span><i class="bi bi-credit-card me-2"></i>Billing &amp; Usage</span>
-                    </a>
-                    <a class="shadcn-nav-link {{ request()->routeIs('company.settings') ? 'active' : '' }}" href="{{ route('company.settings') }}">
-                        <span><i class="bi bi-gear me-2"></i>Company Settings</span>
-                    </a>
+                    {{-- Billing & Usage Category Dropdown --}}
+                    <div x-data="{ open: {{ request()->routeIs('company.billing.*') ? 'true' : 'false' }} }" class="mt-1">
+                        <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
+                            <span><i class="bi bi-credit-card me-2"></i>Billing &amp; Usage</span>
+                            <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
+                        </button>
+                        <div x-show="open" x-cloak class="ps-2 ms-2 border-start mb-1" style="border-color: var(--ui-border) !important;">
+                            <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.billing.index') ? 'active' : '' }}" href="{{ route('company.billing.index') }}" style="font-size: 0.8rem;"><span>Usage Summary</span></a>
+                            <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.billing.invoices.*') ? 'active' : '' }}" href="{{ route('company.billing.invoices.index') }}" style="font-size: 0.8rem;"><span>Monthly Invoices</span></a>
+                            <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.billing.usage.*') ? 'active' : '' }}" href="{{ route('company.billing.usage.index') }}" style="font-size: 0.8rem;"><span>Usage Ledger</span></a>
+                        </div>
+                    </div>
+
+                    {{-- Administration Category Dropdown --}}
+                    <div x-data="{ open: {{ request()->routeIs('company.team.*') || request()->routeIs('company.settings') ? 'true' : 'false' }} }" class="mt-1">
+                        <button type="button" class="shadcn-nav-link w-100 border-0 bg-transparent text-start" @click="open = !open">
+                            <span><i class="bi bi-gear me-2"></i>Administration</span>
+                            <i class="bi small text-muted-ui" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size: 0.7rem;"></i>
+                        </button>
+                        <div x-show="open" x-cloak class="ps-2 ms-2 border-start mb-1" style="border-color: var(--ui-border) !important;">
+                            <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.team.*') ? 'active' : '' }}" href="{{ route('company.team.index') }}" style="font-size: 0.8rem;"><span>Team Management</span></a>
+                            <a class="shadcn-nav-link py-1 {{ request()->routeIs('company.settings') ? 'active' : '' }}" href="{{ route('company.settings') }}" style="font-size: 0.8rem;"><span>Company Settings</span></a>
+                        </div>
+                    </div>
                 @endif
             </nav>
 
@@ -330,7 +352,7 @@
                         <span class="d-inline-flex align-items-center justify-content-center rounded-2 text-white" style="width: 28px; height: 28px; background-color: var(--ui-primary);">
                             <i class="fa-solid fa-truck-fast fa-xs" style="color: #6EE7B7;"></i>
                         </span>
-                        <span class="fw-bold fs-6 text-navy">SAFER<span class="text-accent">Intel</span></span>
+                        <span class="fw-bold fs-6 text-navy">CARRIER<span class="text-accent">NEX</span></span>
                     </a>
                     <button type="button" class="btn btn-sm shadcn-btn-outline" @click="mobileNav = false"><i class="bi bi-x-lg"></i></button>
                 </div>
@@ -434,7 +456,7 @@
                             </div>
                             <a class="dropdown-item rounded-2 small py-1" href="{{ route('company.profile') }}"><i class="bi bi-person me-2"></i>My Profile</a>
                             @if ($isCompanyAdmin)
-                                <a class="dropdown-item rounded-2 small py-1" href="{{ route('company.subscription.index') }}"><i class="bi bi-credit-card me-2"></i>Subscription</a>
+                                <a class="dropdown-item rounded-2 small py-1" href="{{ route('company.billing.index') }}"><i class="bi bi-credit-card me-2"></i>Billing &amp; Usage</a>
                                 <a class="dropdown-item rounded-2 small py-1" href="{{ route('company.settings') }}"><i class="bi bi-gear me-2"></i>Company Settings</a>
                             @endif
                             <div class="dropdown-divider my-1"></div>

@@ -99,7 +99,7 @@
                     <span class="small text-muted-ui tabular-nums">Showing {{ $carriers->count() }} of {{ $carriers->total() }} carriers</span>
                 </div>
 
-                @if ($company->subscription?->plan?->allow_excel_export ?? true)
+                @if (auth()->user()->hasCompanyPermission($company, 'export'))
                     <form method="POST" action="{{ route('company.exports.store') }}" class="d-flex align-items-center gap-2">
                         @csrf
                         <input type="hidden" name="scope" :value="selected.length > 0 ? 'selected' : 'all'">

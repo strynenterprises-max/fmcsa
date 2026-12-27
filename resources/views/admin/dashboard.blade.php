@@ -4,7 +4,6 @@
 @php
     $totalScrapes = max(1, $stats['successful_scrapes'] + $stats['failed_scrapes']);
     $successRate = round(($stats['successful_scrapes'] / $totalScrapes) * 100, 1);
-    $activeTotal = $stats['active_subscriptions'] + $stats['trial_subscriptions'];
 @endphp
 
 {{-- Page Title & Action Strip --}}
@@ -112,13 +111,13 @@
             <div class="col-sm-6">
                 <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
                     <div class="d-flex justify-content-between align-items-center text-muted-ui small">
-                        <span>Active Subscriptions</span>
+                        <span>Month Usage Revenue</span>
                         <i class="bi bi-graph-up-arrow"></i>
                     </div>
-                    <div class="fs-3 fw-bold tabular-nums my-2">{{ number_format($activeTotal) }}</div>
+                    <div class="fs-3 fw-bold tabular-nums my-2">${{ $stats['month_usage_usd'] }}</div>
                     <div class="d-flex justify-content-between align-items-center" style="font-size: 0.76rem;">
-                        <span style="color: var(--ui-accent-green); font-weight: 500;">&#9650; {{ $stats['trial_subscriptions'] }} trialing</span>
-                        <a href="{{ route('admin.subscriptions.index') }}" class="text-muted-ui text-decoration-none">View details &#8599;</a>
+                        <span style="color: var(--ui-accent-green); font-weight: 500;">{{ number_format($stats['month_collections']) }} collections</span>
+                        <a href="{{ route('admin.billing.index') }}" class="text-muted-ui text-decoration-none">View details &#8599;</a>
                     </div>
                 </div>
             </div>
@@ -232,10 +231,10 @@
                                 </a>
                             </div>
                             <div class="col-6">
-                                <a href="{{ route('admin.subscriptions.index') }}" class="d-block text-decoration-none text-dark bg-white rounded-2 p-3 border" style="border-color: var(--ui-border) !important;">
-                                    <div class="text-muted-ui small">Expired / Cancelled</div>
-                                    <div class="fs-5 fw-bold tabular-nums">{{ $stats['expired_subscriptions'] }}</div>
-                                    <div class="text-muted-ui" style="font-size: 0.72rem;">Inactive subscriptions</div>
+                                <a href="{{ route('admin.billing.invoices.index') }}" class="d-block text-decoration-none text-dark bg-white rounded-2 p-3 border" style="border-color: var(--ui-border) !important;">
+                                    <div class="text-muted-ui small">Outstanding Receivables</div>
+                                    <div class="fs-5 fw-bold tabular-nums">${{ $stats['outstanding_usd'] }}</div>
+                                    <div class="text-muted-ui" style="font-size: 0.72rem;">{{ $stats['overdue_invoices'] }} overdue invoices</div>
                                 </a>
                             </div>
                             <div class="col-6">
@@ -274,7 +273,7 @@
                             </span>
                             <div class="text-truncate">
                                 <span class="fw-medium small d-block text-truncate">{{ $comp->name }}</span>
-                                <span class="text-muted-ui" style="font-size: 0.72rem;">{{ $comp->latestSubscription?->plan?->name ?? 'No Plan' }}</span>
+                                <span class="text-muted-ui" style="font-size: 0.72rem;">Billing: {{ ucfirst($comp->billingSetting?->billing_status ?? 'active') }}</span>
                             </div>
                         </div>
                         <span class="small text-muted-ui flex-shrink-0">{{ ucfirst($comp->status) }}</span>

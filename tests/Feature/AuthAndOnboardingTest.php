@@ -30,7 +30,6 @@ it('allows self-service company registration and assigns default trial subscript
         'country' => 'United States',
         'website' => 'https://apexfreight.test',
         'company_size' => '11-50',
-        'plan_slug' => 'starter',
         'password' => 'Password123',
         'password_confirmation' => 'Password123',
         'terms' => '1',
@@ -45,8 +44,8 @@ it('allows self-service company registration and assigns default trial subscript
     expect($company->slug)->toBe('apex-freight-brokers')
         ->and($company->status)->toBe('active')
         ->and($user->isCompanyAdmin($company))->toBeTrue()
-        ->and($company->activeSubscription())->not->toBeNull()
-        ->and($company->activeSubscription()->status)->toBe('trialing');
+        ->and($company->billingSetting)->not->toBeNull()
+        ->and($company->billingSetting->billing_status)->toBe('active');
 });
 
 it('blocks registration when registration mode is invite_only', function () {

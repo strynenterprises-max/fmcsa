@@ -47,20 +47,62 @@ class BillingController extends Controller
             });
         }
 
-        $usageRecords = $usageQuery->paginate(20)->withQueryString();
-        $invoices = $company->billingInvoices()->with('payments')->latest('billing_period')->limit(24)->get();
         $notifications = $company->billingNotifications()->latest('created_at')->limit(10)->get();
-        $teamMembers = $company->users()->orderBy('name')->get(['users.id', 'users.name']);
+        $recentInvoices = $company->billingInvoices()->latest('billing_period')->limit(5)->get();
 
         return view('company.billing.index', compact(
             'company',
             'summary',
             'companyBillingSetting',
-            'usageRecords',
-            'invoices',
             'notifications',
-            'teamMembers'
+            'recentInvoices'
         ));
+    }
+
+    public function invoices(Request $request): View
+    {
+        /** @var Company $company */
+        $company = $request->attributes->get('company');
+        $summary = app(BillingService::class)->currentMonthSummary($company);
+        $invoices = $company->billingInvoices()->with('payments')->latest('billing_period')->paginate(20);
+
+        return view('company.billing.invoices', compact('company', 'summary', 'invoices'));
+    }
+
+    public function usage(Request $request, BillingService $billingService): View
+    {
+        /** @var Company $company */
+        $company = $request->attributes->get('company');
+        $summary = $billingService->currentMonthSummary($company);
+
+        $usageQuery = $company->usageRecords()
+            ->with(['user', 'carrier', 'collectionJob'])
+            ->latest('created_at');
+
+        if ($from = $request->query('from')) {
+            $usageQuery->whereDate('created_at', '>=', $from);
+        }
+        if ($to = $request->query('to')) {
+            $usageQuery->whereDate('created_at', '<=', $to);
+        }
+        if ($userId = $request->query('user_id')) {
+            $usageQuery->where('user_id', (int) $userId);
+        }
+        if ($status = $request->query('status')) {
+            $usageQuery->where('status', $status);
+        }
+        if ($carrierQ = trim((string) $request->query('carrier_q'))) {
+            $usageQuery->whereHas('carrier', function ($q) use ($carrierQ) {
+                $q->where('legal_name', 'like', "%{$carrierQ}%")
+                    ->orWhere('usdot_number', 'like', "%{$carrierQ}%")
+                    ->orWhere('mc_number', 'like', "%{$carrierQ}%");
+            });
+        }
+
+        $usageRecords = $usageQuery->paginate(25)->withQueryString();
+        $teamMembers = $company->users()->orderBy('name')->get(['users.id', 'users.name']);
+
+        return view('company.billing.usage', compact('company', 'summary', 'usageRecords', 'teamMembers'));
     }
 
     public function showInvoice(Request $request, Invoice $invoice): View

@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Carrier;
 use App\Models\Company;
 use App\Models\ExportJob;
+use App\Models\Invoice;
 use App\Models\ScrapingJob;
-use App\Models\Subscription;
+use App\Models\UsageRecord;
 use App\Models\User;
+use App\Services\Billing\Money;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -17,15 +19,20 @@ class AdminDashboardController extends Controller
 {
     public function index(): View
     {
+        $currentPeriod = now()->format('Y-m');
+        $monthUsageMicro = Money::toMicro((string) UsageRecord::where('billing_period', $currentPeriod)->where('status', '!=', 'void')->sum('total_amount'));
+        $outstandingMicro = Money::toMicro((string) Invoice::whereIn('status', ['issued', 'partially_paid', 'overdue'])->sum('outstanding_balance'));
+
         $stats = [
             'total_companies' => Company::count(),
             'active_companies' => Company::where('status', 'active')->count(),
             'suspended_companies' => Company::where('status', 'suspended')->count(),
             'pending_companies' => Company::where('status', 'pending_approval')->count(),
             'total_users' => User::count(),
-            'active_subscriptions' => Subscription::where('status', 'active')->count(),
-            'trial_subscriptions' => Subscription::where('status', 'trialing')->count(),
-            'expired_subscriptions' => Subscription::whereIn('status', ['expired', 'cancelled'])->count(),
+            'month_collections' => (int) UsageRecord::where('billing_period', $currentPeriod)->where('status', '!=', 'void')->sum('quantity'),
+            'month_usage_usd' => Money::formatDecimal($monthUsageMicro, 2),
+            'outstanding_usd' => Money::formatDecimal($outstandingMicro, 2),
+            'overdue_invoices' => Invoice::where('status', 'overdue')->count(),
             'total_searches' => ScrapingJob::count(),
             'successful_scrapes' => ScrapingJob::where('status', 'completed')->count(),
             'failed_scrapes' => ScrapingJob::where('status', 'failed')->count(),
@@ -36,7 +43,7 @@ class AdminDashboardController extends Controller
             'php_version' => PHP_VERSION,
         ];
 
-        $recentCompanies = Company::with(['owner', 'latestSubscription.plan'])
+        $recentCompanies = Company::with(['owner', 'billingSetting'])
             ->latest()
             ->limit(8)
             ->get();

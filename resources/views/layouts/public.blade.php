@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'SAFERIntel | FMCSA Carrier Intelligence Platform')</title>
+    <title>@yield('title', 'CARRIERNEX | FMCSA Carrier Intelligence Platform')</title>
     <meta name="description" content="@yield('meta_description', 'Search FMCSA carrier records, collect structured carrier information, and manage your research in one organized workspace.')">
     <meta name="author" content="Stryn Enterprises">
     <link rel="preconnect" href="https://fonts.googleapis.com">
