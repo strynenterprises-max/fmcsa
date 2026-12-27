@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Company;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -16,9 +17,73 @@ class CompanySettingsController extends Controller
     {
         /** @var Company $company */
         $company = $request->attributes->get('company');
-        $jobs = $company->scrapingJobs()->with(['carrier', 'user'])->latest()->paginate(25);
 
-        return view('company.scraping-history', compact('company', 'jobs'));
+        $query = $company->scrapingJobs()->with(['carrier', 'user']);
+
+        if ($q = trim((string) $request->query('q'))) {
+            $query->where(function ($sub) use ($q) {
+                $sub->where('search_query', 'like', "%{$q}%")
+                    ->orWhere('error_code', 'like', "%{$q}%")
+                    ->orWhereHas('carrier', fn ($c) => $c->where('legal_name', 'like', "%{$q}%"));
+            });
+        }
+
+        if ($status = $request->query('status')) {
+            if ($status === 'queued') {
+                $query->whereIn('status', ['pending', 'processing']);
+            } else {
+                $query->where('status', $status);
+            }
+        }
+
+        $jobs = $query->latest()->paginate(25)->withQueryString();
+
+        $jobStats = [
+            'total' => $company->scrapingJobs()->count(),
+            'completed' => $company->scrapingJobs()->where('status', 'completed')->count(),
+            'queued' => $company->scrapingJobs()->whereIn('status', ['pending', 'processing'])->count(),
+            'failed' => $company->scrapingJobs()->where('status', 'failed')->count(),
+        ];
+
+        return view('company.scraping-history', compact('company', 'jobs', 'jobStats'));
+    }
+
+    public function scrapingHistoryPoll(Request $request): JsonResponse
+    {
+        /** @var Company $company */
+        $company = $request->attributes->get('company');
+
+        $stats = [
+            'total' => $company->scrapingJobs()->count(),
+            'completed' => $company->scrapingJobs()->where('status', 'completed')->count(),
+            'queued' => $company->scrapingJobs()->whereIn('status', ['pending', 'processing'])->count(),
+            'failed' => $company->scrapingJobs()->where('status', 'failed')->count(),
+        ];
+
+        $jobs = $company->scrapingJobs()
+            ->with(['carrier', 'user'])
+            ->latest()
+            ->limit(25)
+            ->get()
+            ->map(fn ($job) => [
+                'id' => $job->id,
+                'search_type' => strtoupper($job->search_type),
+                'search_query' => $job->search_query,
+                'is_refresh' => (bool) $job->is_refresh,
+                'carrier_name' => $job->carrier?->legal_name,
+                'carrier_url' => $job->carrier ? route('company.carriers.show', $job->carrier) : null,
+                'user_name' => $job->user?->name ?? 'System',
+                'status' => $job->status,
+                'error_code' => $job->error_code,
+                'error_message' => $job->error_message,
+                'duration_ms' => $job->duration_ms,
+                'created_at' => $job->created_at->format('Y-m-d H:i'),
+            ]);
+
+        return response()->json([
+            'stats' => $stats,
+            'jobs' => $jobs,
+        ]);
     }
 
     public function settings(Request $request): View
