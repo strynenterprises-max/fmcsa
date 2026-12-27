@@ -24,8 +24,10 @@ class CarrierSearchController extends Controller
         $company = $request->attributes->get('company');
         $usage = $company->currentMonthUsage();
         $recentJobs = $company->scrapingJobs()->with('carrier')->latest()->limit(10)->get();
+        $savedCarriersCount = $company->companyCarriers()->where('is_saved', true)->count();
+        $activeQueueCount = $company->scrapingJobs()->whereIn('status', ['pending', 'processing'])->count();
 
-        return view('carrier.search', compact('company', 'usage', 'recentJobs'));
+        return view('carrier.search', compact('company', 'usage', 'recentJobs', 'savedCarriersCount', 'activeQueueCount'));
     }
 
     public function search(

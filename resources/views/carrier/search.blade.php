@@ -2,81 +2,212 @@
 @section('title', 'Search Carrier')
 @section('page_title', 'Search FMCSA SAFER Carrier')
 @section('content')
-<div class="row g-4" x-data="{ searchType: '{{ old('search_type', 'usdot') }}', loading: false }">
-    <div class="col-lg-7">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-4">
-                <h5 class="fw-bold mb-1">Carrier Lookup</h5>
-                <p class="text-muted small mb-4">Retrieve live Company Snapshot data directly from FMCSA SAFER.</p>
+@php
+    $limit = max(1, $company->effectiveMonthlySearchLimit());
+    $remaining = max(0, $limit - $usage->searches_count);
+    $pct = min(100, round(($usage->searches_count / $limit) * 100));
+    $totalAttempted = max(1, $usage->successful_collections + $usage->failed_collections);
+    $successRate = round(($usage->successful_collections / $totalAttempted) * 100, 1);
+@endphp
 
-                <form method="POST" action="{{ route('company.search.submit') }}" @submit="loading = true">
-                    @csrf
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Search Method</label>
-                        <div class="btn-group w-100" role="group">
-                            <input type="radio" class="btn-check" name="search_type" id="type_usdot" value="usdot" x-model="searchType">
-                            <label class="btn btn-outline-primary" for="type_usdot">USDOT Number</label>
-                            <input type="radio" class="btn-check" name="search_type" id="type_mc_mx" value="mc_mx" x-model="searchType">
-                            <label class="btn btn-outline-primary" for="type_mc_mx">MC / MX Number</label>
-                        </div>
-                    </div>
+{{-- Page Title & Action Strip --}}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h5 fw-bold text-navy mb-1">Search FMCSA SAFER Carrier</h1>
+        <p class="text-muted-ui small mb-0">Look up any motor carrier by USDOT or MC/MX number and save structured Company Snapshot records.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <a href="{{ route('company.carriers.index') }}" class="shadcn-btn-outline text-decoration-none d-inline-flex align-items-center gap-2">
+            <i class="bi bi-database"></i>
+            <span>Carrier Database</span>
+        </a>
+        <a href="{{ route('company.scraping-history') }}" class="btn shadcn-btn-dark d-inline-flex align-items-center gap-2">
+            <i class="bi bi-clock-history"></i>
+            <span>Scraping History</span>
+        </a>
+    </div>
+</div>
 
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold" x-text="searchType === 'usdot' ? 'USDOT Number (e.g. 2519560)' : 'MC/MX Number (e.g. MC-874542)'"></label>
-                        <input type="text" name="search_query" class="form-control form-control-lg" value="{{ old('search_query') }}"
-                               :placeholder="searchType === 'usdot' ? '2519560' : 'MC-874542'" required>
-                    </div>
-
-                    <div class="form-check mb-4">
-                        <input class="form-check-input" type="checkbox" name="async" value="1" id="asyncCheck">
-                        <label class="form-check-label small" for="asyncCheck">Run in background queue (recommended for slow connections)</label>
-                    </div>
-
-                    <button type="submit" class="btn btn-primary btn-lg w-100" :disabled="loading">
-                        <span x-show="!loading"><i class="bi bi-search me-2"></i>Retrieve Carrier Snapshot</span>
-                        <span x-show="loading" x-cloak><span class="spinner-border spinner-border-sm me-2"></span>Querying FMCSA SAFER...</span>
-                    </button>
-                </form>
+{{-- 4-Card KPI Summary Strip --}}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+            <div class="d-flex justify-content-between align-items-center text-muted-ui small">
+                <span>Monthly Searches</span>
+                <i class="bi bi-search"></i>
             </div>
+            <div class="fs-3 fw-bold text-navy tabular-nums my-2">{{ $usage->searches_count }} <span class="fs-6 text-muted-ui fw-normal">/ {{ $limit }}</span></div>
+            <div class="text-accent fw-medium tabular-nums" style="font-size: 0.74rem;">{{ $remaining }} credits remaining</div>
         </div>
     </div>
 
-    <div class="col-lg-5">
-        <div class="card border-0 shadow-sm mb-3">
-            <div class="card-body">
-                <h6 class="fw-bold">Monthly Quota Status</h6>
-                <div class="d-flex justify-content-between small text-muted mb-1">
-                    <span>Searches Used</span>
-                    <span>{{ $usage->searches_count }} / {{ $company->effectiveMonthlySearchLimit() }}</span>
+    <div class="col-6 col-xl-3">
+        <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+            <div class="d-flex justify-content-between align-items-center text-muted-ui small">
+                <span>Success Rate</span>
+                <i class="bi bi-shield-check"></i>
+            </div>
+            <div class="fs-3 fw-bold text-navy tabular-nums my-2">{{ $successRate }}%</div>
+            <div class="text-muted-ui tabular-nums" style="font-size: 0.74rem;">{{ $usage->successful_collections }} succeeded &middot; {{ $usage->failed_collections }} failed</div>
+        </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+        <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+            <div class="d-flex justify-content-between align-items-center text-muted-ui small">
+                <span>Saved Carriers</span>
+                <i class="bi bi-bookmark-check"></i>
+            </div>
+            <div class="fs-3 fw-bold text-navy tabular-nums my-2">{{ number_format($savedCarriersCount) }}</div>
+            <div class="text-muted-ui" style="font-size: 0.74rem;">In your company database</div>
+        </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+        <div class="shadcn-card shadcn-card-interactive p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+            <div class="d-flex justify-content-between align-items-center text-muted-ui small">
+                <span>Active Queue</span>
+                <i class="bi bi-cpu"></i>
+            </div>
+            <div class="fs-3 fw-bold text-navy tabular-nums my-2">{{ $activeQueueCount }} <span class="fs-6 text-muted-ui fw-normal">/ {{ $company->effectiveMaxConcurrentJobs() }}</span></div>
+            <div class="text-muted-ui" style="font-size: 0.74rem;">Concurrency allocation</div>
+        </div>
+    </div>
+</div>
+
+{{-- Two-Column Search Workspace --}}
+<div class="row g-4" x-data="{ searchType: '{{ old('search_type', 'usdot') }}', queryVal: '{{ old('search_query', '') }}', loading: false }">
+    <div class="col-lg-7">
+        <div class="shadcn-card p-3 p-md-4 h-100">
+            <div class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom" style="border-color: var(--ui-border) !important;">
+                <div>
+                    <div class="fw-semibold text-navy">Carrier Lookup</div>
+                    <div class="text-muted-ui" style="font-size: 0.74rem;">Retrieve live Company Snapshot data from FMCSA SAFER</div>
                 </div>
-                @php
-                    $limit = max(1, $company->effectiveMonthlySearchLimit());
-                    $pct = min(100, round(($usage->searches_count / $limit) * 100));
-                @endphp
-                <div class="progress" style="height: 8px;">
-                    <div class="progress-bar" style="width: {{ $pct }}%"></div>
+                <span class="badge rounded-1 fw-medium" style="background: var(--ui-accent-soft); color: var(--ui-accent);">SAFER Live</span>
+            </div>
+
+            <form method="POST" action="{{ route('company.search.submit') }}" @submit="loading = true">
+                @csrf
+                <div class="mb-4">
+                    <label class="form-label fw-semibold text-navy" style="font-size: 0.74rem;">SEARCH METHOD</label>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <input type="radio" class="btn-check" name="search_type" id="type_usdot" value="usdot" x-model="searchType">
+                            <label class="btn w-100 py-2 text-start d-flex align-items-center justify-content-between"
+                                   :class="searchType === 'usdot' ? 'shadcn-btn-dark' : 'shadcn-btn-outline'"
+                                   for="type_usdot">
+                                <span><i class="bi bi-hash me-1"></i>USDOT Number</span>
+                                <i class="bi bi-check-circle-fill" x-show="searchType === 'usdot'"></i>
+                            </label>
+                        </div>
+                        <div class="col-6">
+                            <input type="radio" class="btn-check" name="search_type" id="type_mc_mx" value="mc_mx" x-model="searchType">
+                            <label class="btn w-100 py-2 text-start d-flex align-items-center justify-content-between"
+                                   :class="searchType === 'mc_mx' ? 'shadcn-btn-dark' : 'shadcn-btn-outline'"
+                                   for="type_mc_mx">
+                                <span><i class="bi bi-card-text me-1"></i>MC / MX Number</span>
+                                <i class="bi bi-check-circle-fill" x-show="searchType === 'mc_mx'"></i>
+                            </label>
+                        </div>
+                    </div>
                 </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold text-navy" style="font-size: 0.74rem;" x-text="searchType === 'usdot' ? 'USDOT NUMBER*' : 'MC / MX NUMBER*'"></label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white text-muted-ui" style="border-color: var(--ui-border);">
+                            <i class="bi" :class="searchType === 'usdot' ? 'bi-truck' : 'bi-file-text'"></i>
+                        </span>
+                        <input type="text" name="search_query" x-model="queryVal" class="form-control form-control-lg tabular-nums shadow-none"
+                               style="border-color: var(--ui-border); font-size: 1rem;"
+                               :placeholder="searchType === 'usdot' ? 'e.g. 2519560' : 'e.g. MC-874542'" required>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-2 small">
+                        <span class="text-muted-ui" style="font-size: 0.74rem;">Quick example:</span>
+                        <button type="button" class="btn btn-link p-0 text-accent text-decoration-none" style="font-size: 0.74rem;"
+                                @click="searchType = 'usdot'; queryVal = '2519560'">USDOT 2519560</button>
+                        <span class="text-muted-ui">&middot;</span>
+                        <button type="button" class="btn btn-link p-0 text-accent text-decoration-none" style="font-size: 0.74rem;"
+                                @click="searchType = 'mc_mx'; queryVal = 'MC-874542'">MC-874542</button>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-2 mb-4 border" style="background: var(--ui-muted); border-color: var(--ui-border) !important;">
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" name="async" value="1" id="asyncCheck">
+                        <label class="form-check-label text-navy fw-medium small" for="asyncCheck">Run in background queue</label>
+                        <div class="text-muted-ui" style="font-size: 0.72rem;">Queues the lookup job so you can keep working while SAFER responds.</div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn shadcn-btn-dark w-100 py-2" style="height: 44px;" :disabled="loading">
+                    <span x-show="!loading"><i class="bi bi-search me-2"></i>Retrieve Carrier Snapshot</span>
+                    <span x-show="loading" x-cloak><span class="spinner-border spinner-border-sm me-2"></span>Querying FMCSA SAFER...</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-5 d-flex flex-column gap-4">
+        {{-- Quota Progress Card --}}
+        <div class="shadcn-card p-3 p-md-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-semibold text-navy small">Monthly Quota Usage</span>
+                <span class="small fw-semibold text-navy tabular-nums">{{ $pct }}%</span>
+            </div>
+            <div class="progress mb-2" style="height: 6px; background: var(--ui-muted);">
+                <div class="progress-bar" style="width: {{ $pct }}%; background: {{ $pct > 85 ? 'var(--ui-accent-red)' : 'var(--ui-accent)' }};"></div>
+            </div>
+            <div class="d-flex justify-content-between text-muted-ui tabular-nums" style="font-size: 0.74rem;">
+                <span>{{ $usage->searches_count }} searches used</span>
+                <span>{{ $limit }} monthly limit</span>
             </div>
         </div>
 
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white fw-semibold">Recent Searches</div>
-            <div class="list-group list-group-flush">
-                @forelse ($recentJobs as $job)
-                    <div class="list-group-item d-flex justify-content-between align-items-center small">
-                        <div>
-                            <span class="badge bg-light text-dark text-uppercase me-1">{{ $job->search_type }}</span>
-                            @if ($job->carrier)
-                                <a href="{{ route('company.carriers.show', $job->carrier) }}" class="fw-semibold text-decoration-none">{{ $job->search_query }}</a>
-                            @else
-                                <span>{{ $job->search_query }}</span>
-                            @endif
-                        </div>
-                        <span class="badge bg-{{ $job->status === 'completed' ? 'success' : ($job->status === 'failed' ? 'danger' : 'warning') }}">{{ ucfirst($job->status) }}</span>
-                    </div>
-                @empty
-                    <div class="list-group-item text-muted small">No recent searches.</div>
-                @endforelse
+        {{-- Recent Searches Card --}}
+        <div class="shadcn-card overflow-hidden flex-grow-1">
+            <div class="px-3 px-md-4 py-3 border-bottom d-flex justify-content-between align-items-center" style="border-color: var(--ui-border) !important;">
+                <div>
+                    <div class="fw-semibold text-navy">Recent Searches</div>
+                    <div class="text-muted-ui" style="font-size: 0.74rem;">Latest lookups in this workspace</div>
+                </div>
+                <a href="{{ route('company.scraping-history') }}" class="shadcn-btn-outline text-decoration-none py-1 px-2" style="font-size: 0.74rem;">View All</a>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <tbody class="tabular-nums">
+                        @forelse ($recentJobs->take(7) as $job)
+                            <tr>
+                                <td class="ps-3 py-2">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="badge rounded-1 text-uppercase" style="background: var(--ui-muted); color: var(--ui-text-muted); font-size: 0.65rem;">{{ $job->search_type }}</span>
+                                        @if ($job->carrier)
+                                            <a href="{{ route('company.carriers.show', $job->carrier) }}" class="fw-semibold text-navy text-decoration-none">{{ $job->search_query }}</a>
+                                        @else
+                                            <span class="fw-medium text-navy">{{ $job->search_query }}</span>
+                                        @endif
+                                    </div>
+                                    <div class="text-muted-ui text-truncate" style="font-size: 0.7rem; max-width: 200px;">
+                                        {{ $job->carrier?->legal_name ?? ($job->error_message ?: 'Processing') }}
+                                    </div>
+                                </td>
+                                <td class="pe-3 text-end">
+                                    <span class="d-inline-flex align-items-center gap-1 px-2 py-1 rounded-pill border" style="font-size: 0.7rem; border-color: var(--ui-border) !important;">
+                                        <span class="rounded-circle" style="width: 6px; height: 6px; background: {{ $job->status === 'completed' ? '#27815C' : ($job->status === 'failed' ? '#DC2626' : '#F59E0B') }};"></span>
+                                        {{ ucfirst($job->status) }}
+                                    </span>
+                                    <div class="text-muted-ui mt-1" style="font-size: 0.68rem;">{{ $job->created_at->diffForHumans() }}</div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td class="text-center text-muted-ui py-4">No recent searches yet.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
